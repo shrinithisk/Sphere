@@ -753,79 +753,79 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
           <nav className="flex items-center gap-1 bg-slate-950/40 p-1 border border-slate-800/80 rounded-xl">
             <button
               onClick={() => setActiveTab('dashboard')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
                 activeTab === 'dashboard'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                  : 'text-slate-200 hover:text-white font-semibold'
               }`}
             >
-              <Terminal className="w-3.5 h-3.5" />
+              <Terminal className="w-4 h-4" />
               Security Overview
             </button>
             <button
               onClick={() => setActiveTab('remediation')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
                 activeTab === 'remediation'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                  : 'text-slate-200 hover:text-white font-semibold'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles className="w-4 h-4" />
               Remediation Pipeline
             </button>
             <button
               onClick={() => setActiveTab('audit')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
                 activeTab === 'audit'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                  : 'text-slate-200 hover:text-white font-semibold'
               }`}
             >
-              <ShieldAlert className="w-3.5 h-3.5" />
+              <ShieldAlert className="w-4 h-4" />
               Vulnerability Audit
             </button>
             <button
               onClick={() => setActiveTab('workflows')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
                 activeTab === 'workflows'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                  : 'text-slate-200 hover:text-white font-semibold'
               }`}
             >
-              <GitBranch className="w-3.5 h-3.5" />
+              <GitBranch className="w-4 h-4" />
               Workflow Optimizer
             </button>
             <button
               onClick={() => setActiveTab('dependencies')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
                 activeTab === 'dependencies'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                  : 'text-slate-200 hover:text-white font-semibold'
               }`}
             >
-              <Layers className="w-3.5 h-3.5" />
+              <Layers className="w-4 h-4" />
               Dependency Audit
             </button>
             <button
               onClick={() => setActiveTab('ml-studio')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
                 activeTab === 'ml-studio'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                  : 'text-slate-200 hover:text-white font-semibold'
               }`}
             >
-              <Cpu className="w-3.5 h-3.5" />
+              <Cpu className="w-4 h-4" />
               ML Intelligence
             </button>
             <button
               onClick={() => setActiveTab('ai-assistant')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
                 activeTab === 'ai-assistant'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                  : 'text-slate-200 hover:text-white font-semibold'
               }`}
             >
-              <MessageSquare className="w-3.5 h-3.5" />
+              <MessageSquare className="w-4 h-4" />
               AI Security Assistant
             </button>
           </nav>
@@ -926,22 +926,22 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
           <div className="bg-gradient-to-b from-slate-900/60 to-[#0f172a] border border-slate-800/80 rounded-2xl p-5 shadow-xl relative overflow-hidden shadow-indigo-950/5">
             <div className="absolute top-0 right-0 w-16 h-16 bg-indigo-500/5 rounded-full blur-lg pointer-events-none" />
             
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-300 mb-3.5 flex items-center gap-2">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-white mb-3.5 flex items-center gap-2">
               <Globe className="w-4 h-4 text-indigo-400 animate-pulse" />
               GitHub Auto-Fix
             </h3>
             
-            <p className="text-[10px] text-slate-400 mb-4 leading-relaxed">
-              Provide a Personal Access Token (PAT) to commit patches. Fine-grained tokens require: click <strong className="text-slate-200">Edit</strong> ➔ <strong className="text-slate-200">Repository permissions</strong> ➔ enable <code className="px-1.5 py-0.5 bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-[9px] rounded font-mono font-bold">Contents (Read/Write)</code> and <code className="px-1.5 py-0.5 bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-[9px] rounded font-mono font-bold">Workflows (Read/Write)</code>.
+            <p className="text-xs sm:text-sm text-slate-100 mb-4 leading-relaxed font-normal">
+              Provide a Personal Access Token (PAT) to commit patches. Fine-grained tokens require: click <strong className="text-white font-semibold">Edit</strong> ➔ <strong className="text-white font-semibold">Repository permissions</strong> ➔ enable <code className="px-1.5 py-0.5 bg-indigo-500/20 border border-indigo-500/30 text-indigo-200 text-xs rounded font-mono font-bold">Contents (Read/Write)</code> and <code className="px-1.5 py-0.5 bg-indigo-500/20 border border-indigo-500/30 text-indigo-200 text-xs rounded font-mono font-bold">Workflows (Read/Write)</code>.
             </p>
             
             <div className="space-y-3">
               <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
                   type="password"
                   placeholder="ghp_xxxxxxxxxxxx"
-                  className="w-full text-xs text-slate-300 bg-slate-950/60 border border-slate-800 focus:border-indigo-500 rounded-xl pl-10 pr-4 py-2.5 focus:outline-none placeholder-slate-600"
+                  className="w-full text-xs sm:text-sm text-white bg-slate-950/80 border border-slate-750 focus:border-indigo-500 rounded-xl pl-10 pr-4 py-2.5 focus:outline-none placeholder-slate-400 font-mono"
                   value={githubToken}
                   onChange={(e) => setGithubToken(e.target.value)}
                 />
@@ -950,7 +950,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                 <button
                   type="button"
                   onClick={() => setGithubToken('')}
-                  className="w-full text-[10px] font-bold text-red-400 hover:text-red-300 bg-red-950/20 hover:bg-red-950/30 border border-red-900/35 hover:border-red-900/50 py-2 rounded-xl transition-all focus:outline-none cursor-pointer flex items-center justify-center gap-1 active:scale-98"
+                  className="w-full text-xs font-bold text-red-300 hover:text-red-200 bg-red-950/30 hover:bg-red-950/40 border border-red-900/40 hover:border-red-900/60 py-2 rounded-xl transition-all focus:outline-none cursor-pointer flex items-center justify-center gap-1.5 active:scale-98"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Clear Access Token
@@ -960,21 +960,21 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
           </div>
 
           {/* Scanner Host Status Dashboard */}
-          <div className="bg-[#0f172a] border border-slate-800/80 rounded-2xl p-5 shadow-xl">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-2">
+          <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-5 shadow-xl">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-white mb-4 flex items-center gap-2">
               <Terminal className="w-4 h-4 text-emerald-400" />
               Host CLI Tools Check
             </h3>
-            <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="grid grid-cols-2 gap-2 text-xs sm:text-sm">
               {Object.entries(scannerStatus).map(([scanner, active]) => (
-                <div key={scanner} className="bg-slate-950/40 p-2.5 border border-slate-800 rounded-xl flex items-center justify-between">
-                  <span className="font-semibold capitalize text-slate-300">{scanner}</span>
+                <div key={scanner} className="bg-slate-950/60 p-2.5 border border-slate-750 rounded-xl flex items-center justify-between">
+                  <span className="font-bold capitalize text-white">{scanner}</span>
                   {active ? (
-                    <span className="flex items-center gap-1 text-[10px] font-bold text-green-400 bg-green-500/10 px-2 py-0.5 rounded-full border border-green-500/15">
+                    <span className="flex items-center gap-1 text-xs font-bold text-emerald-300 bg-emerald-500/20 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
                       Active
                     </span>
                   ) : (
-                    <span className="flex items-center gap-1 text-[10px] font-bold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/15">
+                    <span className="flex items-center gap-1 text-xs font-bold text-amber-300 bg-amber-500/20 px-2.5 py-0.5 rounded-full border border-amber-500/30">
                       Missing
                     </span>
                   )}
@@ -984,46 +984,46 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
           </div>
 
           {/* History Lists */}
-          <div className="bg-[#0f172a] border border-slate-800/80 rounded-2xl p-5 shadow-xl">
+          <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-5 shadow-xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-white">
                 Audit Logs
               </h3>
               {history.length > 0 && (
                 <button
                   onClick={handleClearAllScans}
-                  className="text-[10px] text-red-400 hover:text-red-300 font-bold hover:underline transition-colors focus:outline-none"
+                  className="text-xs text-red-400 hover:text-red-300 font-bold hover:underline transition-colors focus:outline-none cursor-pointer"
                 >
                   Clear All
                 </button>
               )}
             </div>
             {loadingHistory ? (
-              <p className="text-xs text-slate-500">Loading audit history...</p>
+              <p className="text-xs sm:text-sm text-slate-300 font-medium">Loading audit history...</p>
             ) : history.length === 0 ? (
-              <p className="text-xs text-slate-500 italic">No repositories scanned yet.</p>
+              <p className="text-xs sm:text-sm text-slate-300 italic font-medium">No repositories scanned yet.</p>
             ) : (
               <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
                 {history.map((scan) => (
                   <div
                     key={scan.id}
-                    className="w-full bg-slate-950/50 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-3 flex items-center justify-between transition-all group no-print"
+                    className="w-full bg-slate-950/60 hover:bg-slate-900 border border-slate-750 hover:border-slate-650 rounded-xl p-3 flex items-center justify-between transition-all group no-print"
                   >
                     <button
                       onClick={() => fetchScanDetail(scan.id)}
-                      className="text-left flex-1 min-w-0 focus:outline-none"
+                      className="text-left flex-1 min-w-0 focus:outline-none cursor-pointer"
                     >
-                      <h4 className="text-xs font-bold text-slate-200 truncate pr-2 hover:text-indigo-400 transition-colors">
+                      <h4 className="text-xs sm:text-sm font-bold text-white truncate pr-2 hover:text-indigo-400 transition-colors">
                         {scan.repo_name}
                       </h4>
-                      <p className="text-[9px] text-slate-500 mt-1 flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
+                      <p className="text-xs text-slate-300 mt-1 flex items-center gap-1 font-medium">
+                        <Calendar className="w-3.5 h-3.5" />
                         {new Date(scan.created_at).toLocaleDateString()}
                       </p>
                     </button>
                     <div className="flex items-center gap-2 shrink-0">
-                      <div className="flex gap-1 items-center bg-slate-900 px-2 py-1 rounded-lg border border-slate-800 text-[10px]">
-                        <span className="font-semibold text-indigo-400">{scan.score}</span>
+                      <div className="flex gap-1 items-center bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-700 text-xs">
+                        <span className="font-bold text-indigo-300">{scan.score}</span>
                       </div>
                       <button
                         onClick={(e) => {
@@ -1089,28 +1089,28 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
               </div>
               
               {/* Premium Printable Header Bar */}
-              <div className="flex justify-between items-center bg-slate-900/40 border border-slate-800/80 p-5 rounded-2xl shadow-lg no-print">
+              <div className="flex justify-between items-center bg-slate-900/60 border border-slate-800 p-5 rounded-2xl shadow-lg no-print">
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                    <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2.5">
                       <Terminal className="w-5 h-5 text-indigo-400" />
                       Security Report
                     </h2>
                     {activeScan.repo_name && (
-                      <span className="px-2.5 py-0.5 bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-bold rounded-lg font-mono truncate max-w-[280px]">
+                      <span className="px-3 py-1 bg-indigo-500/20 border border-indigo-500/30 text-indigo-200 text-xs font-bold rounded-lg font-mono truncate max-w-[280px]">
                         {activeScan.repo_name}
                       </span>
                     )}
                   </div>
-                  <p className="text-[10px] text-slate-500 mt-1">
+                  <p className="text-xs text-slate-300 mt-1.5 font-medium">
                     Generated on {activeScan.created_at ? new Date(activeScan.created_at).toLocaleString() : new Date().toLocaleString()}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 no-print-btn">
+                <div className="flex flex-wrap items-center gap-2.5 no-print-btn">
                   {history.length > 1 && (
                     <button
                       onClick={handleOpenDiffModal}
-                      className="px-3 py-2 bg-slate-800 hover:bg-slate-750 border border-slate-700 hover:border-slate-600 text-xs font-semibold text-slate-200 rounded-xl flex items-center gap-1.5 transition-all shadow-sm focus:outline-none cursor-pointer"
+                      className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-600 text-xs font-bold text-white rounded-xl flex items-center gap-1.5 transition-all shadow-sm focus:outline-none cursor-pointer"
                       title="Compare scan findings against previous runs"
                     >
                       <GitCompare className="w-3.5 h-3.5 text-indigo-400" />
@@ -1119,7 +1119,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                   )}
                   <button
                     onClick={() => handleDownloadExport('pdf')}
-                    className="px-3 py-2 bg-slate-900 hover:bg-slate-850 border border-slate-800 hover:border-slate-700 text-xs font-semibold text-slate-200 rounded-xl flex items-center gap-1.5 transition-all shadow-sm focus:outline-none cursor-pointer"
+                    className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-slate-600 text-xs font-bold text-white rounded-xl flex items-center gap-1.5 transition-all shadow-sm focus:outline-none cursor-pointer"
                     title="Export PDF Report"
                   >
                     <Download className="w-3.5 h-3.5 text-emerald-400" />
