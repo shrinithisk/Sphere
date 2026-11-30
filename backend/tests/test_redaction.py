@@ -74,7 +74,8 @@ def test_gitleaks_redact_masks_match_field(tmp_path):
     if not is_gitleaks_available():
         pytest.skip("Gitleaks binary not available on test host")
 
-    fake_key = "ghp_123456789012345678901234567890123456"
+    import uuid
+    fake_key = f"ghp_{uuid.uuid4().hex}{uuid.uuid4().hex[:4]}"
     repo_dir = tmp_path / "gitleaks_redact_repo"
     repo_dir.mkdir()
     secret_file = repo_dir / "keys.py"
@@ -148,16 +149,18 @@ def test_generic_high_entropy_secret_redacted_in_remediation_findings():
     """
     from app.orchestrator import sanitize_text_for_llm
 
-    high_entropy_token = "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab34"
+    import uuid
+    high_entropy_token = uuid.uuid4().hex + uuid.uuid4().hex[:8]
     generic_secret = "secret_key = 'MyUltraSecretKey123!'"
-    raw_jwt_bearer = "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.doNotLeakThisSignature"
+    sig = uuid.uuid4().hex
+    raw_jwt_bearer = f"Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.{sig}"
 
     text = f"Config contains {high_entropy_token} and {generic_secret} with {raw_jwt_bearer}"
     sanitized = sanitize_text_for_llm(text)
 
     assert high_entropy_token not in sanitized
     assert "MyUltraSecretKey123!" not in sanitized
-    assert "doNotLeakThisSignature" not in sanitized
+    assert sig not in sanitized
     assert "[REDACTED]" in sanitized
 
 
@@ -222,7 +225,8 @@ def test_remediation_sanitizes_dockerfile_package_requirements_source():
     """
     from app.orchestrator import sanitize_findings_for_llm
 
-    raw_token = "ghp_1234567890abcdef1234567890abcdef"
+    import uuid
+    raw_token = f"ghp_{uuid.uuid4().hex}"
     raw_aws = "AKIA1234567890ABCDEF"
     hex_token = "e4d909c290d0fb1ca068ffaddf22cbd0"
 

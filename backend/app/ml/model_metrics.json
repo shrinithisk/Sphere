@@ -1,0 +1,118 @@
+{
+  "status": "TRAINED",
+  "production_model": "Random Forest",
+  "trained_at": "2026-11-30 07:15:20 UTC",
+  "duration_seconds": 8.94,
+  "dataset_size": 1500,
+  "train_samples": 1125,
+  "test_samples": 375,
+  "class_balance": {
+    "passed": 1280,
+    "failed": 220,
+    "failure_rate": 0.1467
+  },
+  "model_comparison": [
+    {
+      "model_name": "Random Forest",
+      "cv_roc_auc_mean": 0.9843,
+      "cv_roc_auc_std": 0.0069,
+      "cv_pr_auc_mean": 0.8876,
+      "test_roc_auc": 0.9752,
+      "test_pr_auc": 0.8651,
+      "accuracy": 0.928,
+      "precision": 0.7059,
+      "recall": 0.8727,
+      "f1_score": 0.7805
+    },
+    {
+      "model_name": "Gradient Boosting",
+      "cv_roc_auc_mean": 0.9865,
+      "cv_roc_auc_std": 0.006,
+      "cv_pr_auc_mean": 0.9313,
+      "test_roc_auc": 0.9717,
+      "test_pr_auc": 0.8654,
+      "accuracy": 0.9173,
+      "precision": 0.75,
+      "recall": 0.6545,
+      "f1_score": 0.699
+    },
+    {
+      "model_name": "Logistic Regression (Baseline)",
+      "cv_roc_auc_mean": 0.9841,
+      "cv_roc_auc_std": 0.0071,
+      "cv_pr_auc_mean": 0.929,
+      "test_roc_auc": 0.9739,
+      "test_pr_auc": 0.8787,
+      "accuracy": 0.9173,
+      "precision": 0.6667,
+      "recall": 0.8727,
+      "f1_score": 0.7559
+    }
+  ],
+  "production_metrics": {
+    "roc_auc": 0.9752,
+    "pr_auc": 0.8651,
+    "accuracy": 0.928,
+    "precision": 0.7059,
+    "recall": 0.8727,
+    "f1_score": 0.7805,
+    "confusion_matrix": {
+      "true_negative": 300,
+      "false_positive": 20,
+      "false_negative": 7,
+      "true_positive": 48
+    }
+  },
+  "top_feature_importances": [
+    {
+      "feature": "version_jump_type",
+      "importance": 0.3722,
+      "percentage": 37.22
+    },
+    {
+      "feature": "total_churn",
+      "importance": 0.2093,
+      "percentage": 20.93
+    },
+    {
+      "feature": "lines_added",
+      "importance": 0.1387,
+      "percentage": 13.87
+    },
+    {
+      "feature": "lines_deleted",
+      "importance": 0.0951,
+      "percentage": 9.51
+    },
+    {
+      "feature": "fix_type_dependency_bump",
+      "importance": 0.037,
+      "percentage": 3.7
+    },
+    {
+      "feature": "fix_type_docker_hardening",
+      "importance": 0.0316,
+      "percentage": 3.16
+    },
+    {
+      "feature": "language_mismatch",
+      "importance": 0.0273,
+      "percentage": 2.73
+    },
+    {
+      "feature": "touches_workflow",
+      "importance": 0.0188,
+      "percentage": 1.88
+    },
+    {
+      "feature": "touches_manifest",
+      "importance": 0.0158,
+      "percentage": 1.58
+    },
+    {
+      "feature": "fix_type_sast_code_patch",
+      "importance": 0.0152,
+      "percentage": 1.52
+    }
+  ]
+}

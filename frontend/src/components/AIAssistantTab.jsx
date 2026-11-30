@@ -7,7 +7,7 @@ import {
 import MarkdownRenderer from './MarkdownRenderer';
 import { API_BASE_URL } from '../config';
 
-export default function AIAssistantTab({ findingsContext, repoName }) {
+export default function AIAssistantTab({ scanId, findingsContext, repoName, verificationContext }) {
   const [messages, setMessages] = useState([
     { 
       sender: 'bot', 
@@ -74,6 +74,21 @@ export default function AIAssistantTab({ findingsContext, repoName }) {
           query: "My dependencies have active CVE alerts. What is the process for auditing, pinning, and patching third-party packages in Python/Node?"
         });
       }
+
+      if (verificationContext?.reverted_fixes?.length > 0) {
+        const firstReverted = verificationContext.reverted_fixes[0];
+        suggestions.unshift({
+          label: "Why was my fix reverted?",
+          query: `Why did the sandboxed verification revert the fix for ${firstReverted.file} (${firstReverted.rule_id})? Explain the regression error.`
+        });
+      }
+
+      if (verificationContext?.published_prs?.length > 0) {
+        suggestions.unshift({
+          label: "What is the CI status of PRs?",
+          query: "What is the status of my published pull requests and GitHub Actions CI checks? Why are certain PRs kept in draft mode?"
+        });
+      }
       
       suggestions.push({
         label: "Explain all active vulnerabilities",
@@ -81,7 +96,7 @@ export default function AIAssistantTab({ findingsContext, repoName }) {
       });
     }
 
-    return suggestions.slice(0, 3); // Return top 3 suggestions
+    return suggestions.slice(0, 4); // Return top suggestions
   };
 
   const handleSend = async (textToSend) => {
@@ -95,11 +110,13 @@ export default function AIAssistantTab({ findingsContext, repoName }) {
 
     try {
       const token = localStorage.getItem('token');
+      // Requirement 4: Client sends strictly question and scan_id.
+      // Verified findings and PR/verification context are loaded securely server-side.
       const response = await axios.post(
         `${API_BASE_URL}/api/chat`,
         {
           question: text,
-          findings_context: findingsContext || []
+          scan_id: scanId || null,
         },
         {
           headers: { Authorization: `Bearer ${token}` }
@@ -143,6 +160,27 @@ export default function AIAssistantTab({ findingsContext, repoName }) {
                   {findingsContext?.length || 0} Alerts Active
                 </span>
               </div>
+              {verificationContext && (
+                <>
+                  <div className="border-t border-slate-800/60 pt-2.5">
+                    <span className="text-[10px] text-slate-500 uppercase block font-semibold">Verification State</span>
+                    <span className="text-xs font-bold block mt-0.5 text-emerald-400">
+                      {verificationContext.verification_label || verificationContext.status || 'UNVERIFIED'}
+                    </span>
+                    <span className="text-[10px] text-slate-400 block mt-0.5">
+                      {verificationContext.total_applied || 0} verified • {verificationContext.total_reverted || 0} reverted
+                    </span>
+                  </div>
+                  {verificationContext.published_prs?.length > 0 && (
+                    <div className="border-t border-slate-800/60 pt-2.5">
+                      <span className="text-[10px] text-slate-500 uppercase block font-semibold">Published PRs</span>
+                      <span className="text-xs font-bold block mt-0.5 text-indigo-400">
+                        {verificationContext.published_prs.length} Draft PRs active
+                      </span>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </div>
 

@@ -1,7 +1,43 @@
 import os
+import stat
 import subprocess
 import shutil
+import tempfile
 from typing import Dict, List, Optional, Tuple
+
+_ISOLATION_DIR: Optional[str] = None
+_EMPTY_USER_NPMRC: Optional[str] = None
+_EMPTY_GLOBAL_NPMRC: Optional[str] = None
+
+
+def get_empty_npmrc_paths() -> Tuple[str, str]:
+    """
+    Creates empty config files inside a secure temporary directory (mkdtemp, 0700)
+    with strict 0600 file permissions to ensure total hermetic isolation.
+    Re-creates the files if either file is missing or if the directory is missing.
+    """
+    global _ISOLATION_DIR, _EMPTY_USER_NPMRC, _EMPTY_GLOBAL_NPMRC
+    if _ISOLATION_DIR is None or not os.path.isdir(_ISOLATION_DIR):
+        _ISOLATION_DIR = tempfile.mkdtemp(prefix="sphere_npm_iso_")
+        os.chmod(_ISOLATION_DIR, 0o700)
+        _EMPTY_USER_NPMRC = os.path.join(_ISOLATION_DIR, "empty_user.npmrc")
+        _EMPTY_GLOBAL_NPMRC = os.path.join(_ISOLATION_DIR, "empty_global.npmrc")
+
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+
+    # Re-create empty_user.npmrc if missing or modified
+    if not os.path.isfile(_EMPTY_USER_NPMRC) or os.path.getsize(_EMPTY_USER_NPMRC) > 0:
+        fd_user = os.open(_EMPTY_USER_NPMRC, flags, 0o600)
+        os.close(fd_user)
+        os.chmod(_EMPTY_USER_NPMRC, 0o600)
+
+    # Re-create empty_global.npmrc if missing or modified
+    if not os.path.isfile(_EMPTY_GLOBAL_NPMRC) or os.path.getsize(_EMPTY_GLOBAL_NPMRC) > 0:
+        fd_global = os.open(_EMPTY_GLOBAL_NPMRC, flags, 0o600)
+        os.close(fd_global)
+        os.chmod(_EMPTY_GLOBAL_NPMRC, 0o600)
+
+    return _EMPTY_USER_NPMRC, _EMPTY_GLOBAL_NPMRC
 
 # Sensitive environment variables that must NEVER leak to child processes
 SENSITIVE_ENV_KEYS = {
@@ -63,9 +99,10 @@ def get_scrubbed_env() -> Dict[str, str]:
     clean_env["GIT_TERMINAL_PROMPT"] = "0"
     clean_env["CI"] = "1"
     
-    # npm clean isolation: ignore local and user .npmrc files
-    clean_env["npm_config_userconfig"] = "/dev/null"
-    clean_env["npm_config_globalconfig"] = "/dev/null"
+    # npm clean isolation: ignore local, user, and global .npmrc files
+    empty_user, empty_global = get_empty_npmrc_paths()
+    clean_env["npm_config_userconfig"] = empty_user
+    clean_env["npm_config_globalconfig"] = empty_global
     clean_env["npm_config_audit"] = "false"
     clean_env["npm_config_fund"] = "false"
 

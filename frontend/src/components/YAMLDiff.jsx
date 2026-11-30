@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Copy, Download, Check, AlertTriangle, GitPullRequest, RefreshCw } from 'lucide-react';
 import axios from 'axios';
 import MarkdownRenderer from './MarkdownRenderer';
+import { API_BASE_URL } from '../config';
 
 export default function YAMLDiff({ workflowData, scanId, githubToken }) {
   if (!workflowData) return null;
@@ -16,7 +17,6 @@ export default function YAMLDiff({ workflowData, scanId, githubToken }) {
   const [committing, setCommitting] = useState(false);
   const [commitSuccess, setCommitSuccess] = useState(false);
 
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
   const token = localStorage.getItem('token');
   const headers = { Authorization: `Bearer ${token}` };
 

@@ -1,0 +1,13 @@
+{
+  "name": "sphere-vulnerable-demo",
+  "version": "1.0.0",
+  "description": "Intentionally vulnerable sample repository for testing Sphere DevSecOps scanner",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Running baseline test suite...\" && exit 0"
+  },
+  "dependencies": {
+    "lodash": "4.17.15",
+    "ms": "2.1.2"
+  }
+}

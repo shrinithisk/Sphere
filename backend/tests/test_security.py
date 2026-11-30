@@ -24,12 +24,27 @@ class TestGitHubUrlValidation:
             validate_github_url("https://evil-github.com/owner/repo")
 
     def test_reject_internal_and_ssrf_ips(self):
+        # Localhost & Loopback
         with pytest.raises(ValueError):
             validate_github_url("https://127.0.0.1/owner/repo")
         with pytest.raises(ValueError):
-            validate_github_url("https://169.254.169.254/latest/meta-data")
+            validate_github_url("http://127.0.0.1/owner/repo")
         with pytest.raises(ValueError):
             validate_github_url("https://localhost/owner/repo")
+        with pytest.raises(ValueError):
+            validate_github_url("https://[::1]/owner/repo")
+        # Cloud Metadata Service SSRF (AWS / GCP / Azure)
+        with pytest.raises(ValueError):
+            validate_github_url("https://169.254.169.254/latest/meta-data")
+        with pytest.raises(ValueError):
+            validate_github_url("https://metadata.google.internal/computeMetadata/v1")
+        # Private RFC1918 internal subnets
+        with pytest.raises(ValueError):
+            validate_github_url("https://10.0.0.1/owner/repo")
+        with pytest.raises(ValueError):
+            validate_github_url("https://192.168.1.1/owner/repo")
+        with pytest.raises(ValueError):
+            validate_github_url("https://172.16.0.1/owner/repo")
 
     def test_reject_embedded_credentials(self):
         with pytest.raises(ValueError, match="must not contain embedded user credentials"):
@@ -162,11 +177,13 @@ class TestSafeZipExtraction:
 
 class TestPatMasking:
     def test_mask_pat(self):
-        token = "ghp_1234567890abcdef1234567890abcdef"
+        import uuid
+        hex_part = uuid.uuid4().hex
+        token = f"ghp_{hex_part}"
         masked = mask_pat(token)
         assert masked.startswith("ghp_")
-        assert masked.endswith("cdef")
-        assert "1234567890" not in masked
+        assert masked.endswith(hex_part[-4:])
+        assert hex_part[:8] not in masked
         assert "*" in masked
 
     def test_mask_short_or_none(self):

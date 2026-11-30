@@ -146,3 +146,65 @@ def test_clone_env_terminal_prompt_zero():
     env = os.environ.copy()
     env["GIT_TERMINAL_PROMPT"] = "0"
     assert env["GIT_TERMINAL_PROMPT"] == "0"
+
+
+def test_build_clone_env_scrubs_application_secrets(monkeypatch):
+    """
+    Requirement 2: Ensure clone_env does NOT pass GEMINI/GROQ/JWT secrets to the git child.
+    Builds environment from scrubbed whitelist and verifies absence of application secrets.
+    """
+    from app.main import build_clone_env
+
+    monkeypatch.setenv("GEMINI_API_KEY", "sensitive-gemini-secret-123")
+    monkeypatch.setenv("GROQ_API_KEY", "sensitive-groq-secret-456")
+    monkeypatch.setenv("JWT_SECRET_KEY", "sensitive-jwt-secret-789")
+    monkeypatch.setenv("DATABASE_PATH", "/var/data/secureflow.db")
+
+    clone_env = build_clone_env("https://github.com/shrinithisk/Sphere.git", x_tok="ghp_dummy")
+
+    assert "GEMINI_API_KEY" not in clone_env
+    assert "GROQ_API_KEY" not in clone_env
+    assert "JWT_SECRET_KEY" not in clone_env
+    assert "DATABASE_PATH" not in clone_env
+    assert all("gemini" not in k.lower() for k in clone_env)
+    assert all("groq" not in k.lower() for k in clone_env)
+    assert all("jwt" not in k.lower() for k in clone_env)
+    assert clone_env.get("GIT_TERMINAL_PROMPT") == "0"
+
+
+def test_build_clone_env_scopes_extraheader_strictly_to_github_urls():
+    """
+    Requirement 2 & 3: Ensure extraheader is created ONLY for github.com URLs with a valid PAT,
+    and never for non-GitHub remotes (e.g. GitLab, Bitbucket, local filesystem paths) or empty tokens.
+    """
+    import base64
+    import uuid
+    from app.main import build_clone_env
+
+    fake_pat = f"ghp_{uuid.uuid4().hex}"
+    auth_str = f"x-access-token:{fake_pat}"
+    expected_b64 = base64.b64encode(auth_str.encode("utf-8")).decode("utf-8")
+
+    # 1. GitHub URL with PAT -> Scoped header generated with Basic Base64 auth
+    gh_env = build_clone_env("https://github.com/owner/repo.git", x_tok=fake_pat)
+    assert gh_env.get("GIT_CONFIG_COUNT") == "1"
+    assert gh_env.get("GIT_CONFIG_KEY_0") == "http.https://github.com/.extraheader"
+    assert gh_env.get("GIT_CONFIG_VALUE_0") == f"Authorization: Basic {expected_b64}"
+
+    # 2. GitLab URL with PAT -> Extraheader must NOT be created
+    gl_env = build_clone_env("https://gitlab.com/owner/repo.git", x_tok=fake_pat)
+    assert "GIT_CONFIG_KEY_0" not in gl_env
+    assert "GIT_CONFIG_VALUE_0" not in gl_env
+    assert "GIT_CONFIG_COUNT" not in gl_env
+
+    # 3. Local filesystem path with PAT -> Extraheader must NOT be created
+    local_env = build_clone_env("/tmp/repos/my_local_repo", x_tok=fake_pat)
+    assert "GIT_CONFIG_KEY_0" not in local_env
+    assert "GIT_CONFIG_VALUE_0" not in local_env
+
+    # 4. GitHub URL with None or whitespace token -> Extraheader must NOT be created
+    empty_env = build_clone_env("https://github.com/owner/repo.git", x_tok="   ")
+    assert "GIT_CONFIG_KEY_0" not in empty_env
+    assert "GIT_CONFIG_VALUE_0" not in empty_env
+
+

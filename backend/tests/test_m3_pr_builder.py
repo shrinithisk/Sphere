@@ -231,10 +231,12 @@ async def test_upstream_blob_sha_mismatch_skips_fix_as_stale(tmp_path):
         # Remote file has DIFFERENT blob SHA (e.g. someone pushed upstream)
         mock_instance.get_file_blob_sha = AsyncMock(return_value="completely_different_upstream_blob_sha")
 
+        import uuid
+        dyn_token = f"ghp_{uuid.uuid4().hex}"
         result = await publish_verified_fixes_to_github(
             repo_url="https://github.com/shrinithisk/Sphere",
             verified_fixes=[finding],
-            token="ghp_fake1234567890abcdef1234567890abcdef",
+            token=dyn_token,
             baseline_repo_path=str(repo_dir),
         )
 
@@ -305,7 +307,7 @@ async def test_run_scan_verification_background_execution(tmp_path):
         "report_json": json.dumps({"findings": []}),
     }
 
-    with patch("git.Repo.clone_from") as mock_clone, \
+    with patch("app.main.clone_repo_with_timeout") as mock_clone, \
          patch("app.main.run_verification_loop") as mock_loop:
         mock_loop.return_value = MagicMock(
             verification_label="STATIC-VERIFIED (tests not run)",
@@ -438,8 +440,9 @@ async def test_ci_scenarios_passing_failing_never_starting_and_baseline_red():
         assert res_pass["status"] == "SUCCESS"
         pr = res_pass["pull_requests"][0]
         assert pr["branch"] == "sphere/fix-docker"
-        assert pr["draft"] is False
-        c.mark_pr_ready_for_review.assert_called_once_with("PR_node_pass")
+        # Publish call always records initial draft; mark-ready happens only via /prs/refresh-ci
+        assert pr["draft"] is True
+        c.mark_pr_ready_for_review.assert_not_called()
 
     # 2. CI Failing scenario
     with patch("app.pr_builder.publisher.GitHubClient") as MockClient:

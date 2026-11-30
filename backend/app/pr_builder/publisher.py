@@ -176,32 +176,11 @@ async def publish_verified_fixes_to_github(
         pr_number = pr.get("number")
         pr_url = pr.get("html_url")
 
-        # Poll CI check runs for PR head commit SHA with combined statuses
-        ci_summary = await client.poll_check_runs(owner, repo, parent_sha)
-        is_ready = False
-
+        # Initial CI state recorded (no mark-ready inside publish call;
+        # mark-ready happens strictly via /prs/refresh-ci once CI passes)
+        ci_summary = await client.poll_check_runs(owner, repo, parent_sha, max_attempts=1)
         is_major = group_info.get("is_major_pr", False)
         is_code = (group_key == "code")
-        baseline_red = (baseline_ci.get("status") == "FAILED")
-
-        # Mark ready ONLY when:
-        # 1. CI passed (all_passed is True)
-        # 2. Total checks > 0 (zero checks can never produce ready)
-        # 3. Default branch baseline CI is not red (red baseline blocks auto-ready)
-        # 4. Not a major bump PR (major bumps always stay draft)
-        # 5. Not a code patch PR (code patches always stay draft)
-        if (
-            ci_summary.get("all_passed") is True
-            and ci_summary.get("total_count", 0) > 0
-            and not baseline_red
-            and not is_major
-            and not is_code
-            and pr_node_id
-        ):
-            try:
-                is_ready = await client.mark_pr_ready_for_review(pr_node_id)
-            except Exception:
-                is_ready = False
 
         published_prs.append({
             "group": group_key,
@@ -210,7 +189,7 @@ async def publish_verified_fixes_to_github(
             "pr_node_id": pr_node_id,
             "pr_url": pr_url,
             "head_sha": parent_sha,
-            "draft": not is_ready,
+            "draft": True,  # Always opens as draft in publish call
             "is_major_pr": is_major,
             "is_code_pr": is_code,
             "commit_count": len(created_commits),

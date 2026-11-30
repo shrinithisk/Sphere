@@ -69,7 +69,7 @@ def test_source_type_saved_accurately_in_db(client_and_auth, monkeypatch):
     test_client, auth_token, user_id, db_path = client_and_auth
 
     # Mock pipeline and clone for URL scan
-    with patch("app.main.git.Repo.clone_from") as mock_clone, \
+    with patch("app.main.clone_repo_with_timeout") as mock_clone, \
          patch("app.main.run_security_pipeline", new_callable=AsyncMock) as mock_pipe:
         mock_pipe.return_value = {
             "health_scores": {"repo_score": 90, "pipeline_score": 100},

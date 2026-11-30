@@ -7,6 +7,7 @@ from app.planner.schema import (
     FixClass,
     FixStatus,
 )
+from app.planner.deduper import SEVERITY_WEIGHTS, calculate_health_score
 
 
 class PhaseNumber(int, Enum):
@@ -40,6 +41,8 @@ class FixPlan(BaseModel):
     manual_only_count: int
     baseline_status: str = "PENDING"  # PENDING, STATIC-VERIFIED, UNVERIFIED, FAILED
     summary: str
+    total_expected_score_gain: int = 0
+    score_breakdown: Optional[Dict[str, Any]] = None
 
 
 def create_fix_plan(
@@ -143,12 +146,29 @@ def create_fix_plan(
         ),
     ]
 
+    # Ensure findings in each phase have score_gain computed and are ranked by score_gain descending
+    for p in phases:
+        for f in p.findings:
+            if getattr(f, "score_gain", 0) == 0:
+                fclass = f.fix_class if isinstance(f.fix_class, str) else f.fix_class.value
+                sev_val = f.severity if isinstance(f.severity, str) else f.severity.value
+                if fclass == FixClass.MANUAL_ONLY.value or fclass == "MANUAL_ONLY":
+                    f.score_gain = 0
+                    f.auto_fixable = False
+                else:
+                    f.auto_fixable = True
+                    f.score_gain = SEVERITY_WEIGHTS.get(sev_val, 0)
+        p.findings.sort(key=lambda x: (x.score_gain, x.confidence), reverse=True)
+
     auto_fixable = sum(len(p.findings) for p in phases if p.auto_fixable)
     manual_only = len(p1_secrets)
+    total_expected_gain = sum(f.score_gain for p in phases if p.auto_fixable for f in p.findings)
+    score_breakdown = calculate_health_score(findings)
 
     summary = (
         f"Generated 6-Phase Fix Plan for {len(findings)} findings: "
-        f"{auto_fixable} auto-fixable candidate(s), {manual_only} manual-only secret(s)/auth issue(s)."
+        f"{auto_fixable} auto-fixable candidate(s), {manual_only} manual-only secret(s)/auth issue(s). "
+        f"Expected total auto-fix score gain: +{total_expected_gain}."
     )
 
     return FixPlan(
@@ -158,4 +178,6 @@ def create_fix_plan(
         manual_only_count=manual_only,
         baseline_status=baseline_status,
         summary=summary,
+        total_expected_score_gain=total_expected_gain,
+        score_breakdown=score_breakdown,
     )

@@ -107,3 +107,47 @@ def test_dependency_fix_updates_both_package_and_lockfile(tmp_path):
             assert '"lodash": "4.17.21"' in diff
             assert "diff --git a/package-lock.json b/package-lock.json" in diff
             assert '"version": "4.17.21"' in diff
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    os.environ.get("RUN_NPM_INTEGRATION") != "1",
+    reason="Integration test requires real npm and RUN_NPM_INTEGRATION=1 environment variable",
+)
+def test_real_npm_lockfile_reconciliation(tmp_path):
+    """
+    Requirement 4: Real npm lockfile reconciliation integration test.
+    Only executed when RUN_NPM_INTEGRATION=1.
+    Verifies that reconcile_npm_lockfile runs npm install with --package-lock-only and --ignore-scripts.
+    """
+    import shutil
+    import subprocess
+    if not shutil.which("npm"):
+        pytest.skip("npm executable not found in PATH")
+
+    src_dir = tmp_path / "real_npm_repo"
+    src_dir.mkdir()
+
+    pkg_json = {
+        "name": "sphere-real-npm-test",
+        "version": "1.0.0",
+        "dependencies": {
+            "ms": "2.1.2"
+        }
+    }
+    (src_dir / "package.json").write_text(json.dumps(pkg_json, indent=2))
+
+    # Initialize a lockfile using real npm
+    subprocess.run(["npm", "install", "--package-lock-only", "--ignore-scripts"], cwd=str(src_dir), check=True)
+
+    # Now update package.json to bump ms to 2.1.3
+    pkg_json["dependencies"]["ms"] = "2.1.3"
+    (src_dir / "package.json").write_text(json.dumps(pkg_json, indent=2))
+
+    success, msg = reconcile_npm_lockfile(str(src_dir))
+    assert success is True
+
+    # Verify lockfile updated to 2.1.3
+    lock_data = json.loads((src_dir / "package-lock.json").read_text())
+    assert lock_data["packages"]["node_modules/ms"]["version"] == "2.1.3"
+

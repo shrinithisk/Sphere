@@ -143,3 +143,55 @@ async def test_zip_scan_source_retention_and_verification_patch_flow(tmp_path, a
         c.execute("DELETE FROM scans WHERE id = ?", (scan_id,))
         conn.commit()
         conn.close()
+
+
+def test_zip_verify_and_patch_return_expired_error_when_deleted(auth_headers):
+    """
+    Note 5: make /verify and /patch return a clear "source expired, please rescan" error for deleted ZIPs, with a test.
+    """
+    scan_id = 999
+    user_id = 501
+
+    persistent_zip_path = os.path.join(UPLOADS_DIR, f"scan_{scan_id}.zip")
+    if os.path.exists(persistent_zip_path):
+        os.remove(persistent_zip_path)
+
+    conn = get_db_connection()
+    c = conn.cursor()
+    c.execute("DELETE FROM scans WHERE id = ?", (scan_id,))
+    c.execute("""
+        INSERT INTO scans (id, user_id, repo_url, repo_name, status, score, pipeline_score, report_json, source_type)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        scan_id,
+        user_id,
+        "ZIP Upload: test_expired.zip",
+        "test_expired",
+        "Completed",
+        80,
+        80,
+        json.dumps({"findings": []}),
+        "zip",
+    ))
+    conn.commit()
+    conn.close()
+
+    try:
+        client = TestClient(app)
+
+        # 1. Test POST /api/scans/{id}/verify returns 410 Gone with expired message
+        verify_resp = client.post(f"/api/scans/{scan_id}/verify", headers=auth_headers)
+        assert verify_resp.status_code == 410
+        assert "source expired, please rescan" in verify_resp.json()["detail"].lower()
+
+        # 2. Test GET /api/scans/{id}/patch returns 410 Gone with expired message
+        patch_resp = client.get(f"/api/scans/{scan_id}/patch", headers=auth_headers)
+        assert patch_resp.status_code == 410
+        assert "source expired, please rescan" in patch_resp.json()["detail"].lower()
+    finally:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("DELETE FROM scans WHERE id = ?", (scan_id,))
+        conn.commit()
+        conn.close()
+

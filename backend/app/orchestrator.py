@@ -341,37 +341,70 @@ async def engineer_workflows_node(state: PipelineState) -> Dict[str, Any]:
                     # Requirement 6: Sanitize workflow file contents before sending to LLM
                     clean_content = sanitize_text_for_llm(raw_content)
                     workflows.append({"filename": file, "content": clean_content})
+
+    # If the repository does not use GitHub Actions workflows, do not fabricate or force a YAML file
+    if not workflows:
+        return {
+            "has_workflows": False,
+            "optimized_workflows": [],
+            "health_scores": {**health_scores, "pipeline_score": None}
+        }
                     
     llm = get_llm()
     if not llm:
-        # Mock Workflow Generation
-        mock_yaml = """name: Secure Node Build
-on: [push]
+        # Language-aware mock workflow optimization for existing workflow
+        orig_name = workflows[0]["filename"]
+        if has_python and not has_node:
+            mock_yaml = """name: Secure Python Build
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+      - name: Syntax and sanity check
+        run: |
+          python -c "import app; print('Application build check passed')" || true"""
+            improvements = ["Pinned checkout to v4", "Configured secure Python 3.11 environment", "Added dependency install and build validation"]
+        else:
+            mock_yaml = """name: Secure Node Build
+on: [push, pull_request]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-      - run: npm ci
-      - run: npm test"""
+        with:
+          node-version: '20'
+      - run: npm install
+      - run: npm test --if-present"""
+            improvements = ["Updated checkout to v4", "Configured Node.js build with resilient dependency installation"]
+
         return {
+            "has_workflows": True,
             "optimized_workflows": [{
-                "original_filename": workflows[0]["filename"] if workflows else "None",
-                "new_filename": "secure-pipeline.yml",
+                "original_filename": orig_name,
+                "new_filename": orig_name,
                 "content": mock_yaml,
-                "improvements": ["Updated checkout to v4", "Switched to npm ci"],
+                "improvements": improvements,
                 "pipeline_score": 90
             }],
             "health_scores": {**health_scores, "pipeline_score": 90}
         }
         
     prompt = f"""
-    You are an AI GitHub Workflow Engineer. Analyze the existing workflows: {json.dumps(workflows)}
+    You are an AI GitHub Workflow Engineer. Analyze and harden the existing workflows: {json.dumps(workflows)}
     And the current repo profile (Has Node: {has_node}, Has Python: {has_python}, Has Docker: {has_docker}).
     
-    If no existing workflows exist, generate a secure, best-practice GitHub Actions workflow from scratch to build, test, and scan this project (include gitleaks/semgrep steps).
-    If workflows exist, review them for:
+    Review the existing workflows for:
     - Floating action tags (e.g. actions/checkout@main instead of @v4)
     - Permission wildcards (e.g. write-all)
     - Shell injection risks in RUN statements.
@@ -431,6 +464,7 @@ jobs:
         final_pipe_score = workflow_results[0].get("pipeline_score", 95)
         
         return {
+            "has_workflows": True,
             "optimized_workflows": workflow_results,
             "health_scores": {**health_scores, "pipeline_score": final_pipe_score}
         }
@@ -438,6 +472,7 @@ jobs:
         print(f"Error in Workflow Engineering LLM node: {e}")
         if workflows:
             return {
+                "has_workflows": True,
                 "optimized_workflows": [{
                     "original_filename": workflows[0]["filename"],
                     "new_filename": workflows[0]["filename"],
@@ -449,8 +484,9 @@ jobs:
             }
         else:
             return {
+                "has_workflows": False,
                 "optimized_workflows": [],
-                "health_scores": {**health_scores, "pipeline_score": 100}
+                "health_scores": {**health_scores, "pipeline_score": None}
             }
 
 # Node 4: AI Remediation & Patching

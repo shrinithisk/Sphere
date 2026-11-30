@@ -5,7 +5,7 @@ import { MessageSquare, X, Send, Bot, User } from 'lucide-react';
 import MarkdownRenderer from './MarkdownRenderer';
 import { API_BASE_URL } from '../config';
 
-export default function AIChatbot({ findingsContext }) {
+export default function AIChatbot({ scanId }) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
     { sender: 'bot', text: 'Hi! I am your DevSecOps AI Assistant. Ask me anything about workflow security, Docker linters, secret rotation, or dependency fixes!' }
@@ -38,7 +38,7 @@ export default function AIChatbot({ findingsContext }) {
         `${API_BASE_URL}/api/chat`,
         {
           question: text,
-          findings_context: findingsContext || []
+          scan_id: scanId || null,
         },
         {
           headers: { Authorization: `Bearer ${token}` }

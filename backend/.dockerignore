@@ -1,0 +1,33 @@
+# Python virtual environments & bytecode
+venv*
+.venv*
+__pycache__
+*.py[cod]
+*$py.class
+
+# Local environment and secret files
+.env*
+*.pem
+*.key
+*.cert
+
+# Local SQLite databases & test databases
+*.db
+*.sqlite3
+
+# Temporary clone and upload working directories
+temp_clones
+temp_uploads
+
+# Node & frontend build artifacts if present
+node_modules
+dist
+build
+
+# Testing, caching, and CI
+.pytest_cache
+.coverage
+htmlcov
+.git
+.github
+tests

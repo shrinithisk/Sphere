@@ -47,8 +47,8 @@ def parse_semver_tuple(v_str: Any) -> Tuple[int, int, int]:
     return tuple(parts[:3])
 
 
-def calculate_health_score(findings: List[UnifiedFinding]) -> Dict[str, Any]:
-    """Computes mathematical deduction score from unified findings."""
+def calculate_health_score(findings: List[Any]) -> Dict[str, Any]:
+    """Computes mathematical deduction score from unified findings or dicts."""
     severity_counts = {
         Severity.CRITICAL.value: 0,
         Severity.HIGH.value: 0,
@@ -56,18 +56,51 @@ def calculate_health_score(findings: List[UnifiedFinding]) -> Dict[str, Any]:
         Severity.LOW.value: 0,
     }
     for f in findings:
-        sev = f.severity if isinstance(f.severity, str) else f.severity.value
+        # Part B: Exclude false positive / accepted risk findings
+        is_ign = f.get("is_ignored", False) if isinstance(f, dict) else getattr(f, "is_ignored", False)
+        if is_ign:
+            continue
+        raw_sev = f.get("severity", "Medium") if isinstance(f, dict) else f.severity
+        sev = raw_sev if isinstance(raw_sev, str) else (raw_sev.value if hasattr(raw_sev, "value") else str(raw_sev))
         if sev in severity_counts:
             severity_counts[sev] += 1
 
     deduction = sum(SEVERITY_WEIGHTS[k] * severity_counts[k] for k in severity_counts)
     repo_score = max(0, 100 - deduction)
 
+    auto_fix_gain = 0
+    for f in findings:
+        is_ign = f.get("is_ignored", False) if isinstance(f, dict) else getattr(f, "is_ignored", False)
+        if is_ign:
+            continue
+        raw_sev = f.get("severity", "Medium") if isinstance(f, dict) else f.severity
+        sev = raw_sev if isinstance(raw_sev, str) else (raw_sev.value if hasattr(raw_sev, "value") else str(raw_sev))
+        gain = f.get("score_gain", 0) if isinstance(f, dict) else getattr(f, "score_gain", 0)
+        fix_class = f.get("fix_class") if isinstance(f, dict) else getattr(f, "fix_class", None)
+        fclass_str = fix_class if isinstance(fix_class, str) else (fix_class.value if hasattr(fix_class, "value") else str(fix_class))
+        if fclass_str in ("MANUAL_ONLY", "FixClass.MANUAL_ONLY"):
+            continue
+        auto = f.get("auto_fixable", True) if isinstance(f, dict) else getattr(f, "auto_fixable", True)
+        if gain == 0 and auto:
+            gain = SEVERITY_WEIGHTS.get(sev, 0)
+        if gain > 0 and auto:
+            auto_fix_gain += gain
+
+    # Requirement A1: projected_score uses the unclamped deduction!
+    # If deduction > 100 (e.g. 125), fixing 25 points leaves deduction 100, so projected_score is max(0, 100 - 100) = 0.
+    remaining_deduction = max(0, deduction - auto_fix_gain)
+    projected_score = max(0, 100 - remaining_deduction)
+
     return {
         "repo_score": repo_score,
         "deduction": deduction,
         "counts": severity_counts,
+        "weights": SEVERITY_WEIGHTS,
+        "formula": "Score = max(0, 100 - (Critical*25 + High*15 + Medium*5 + Low*1))",
         "total": len(findings),
+        "total_auto_fix_gain": auto_fix_gain,
+        "auto_fix_gain": auto_fix_gain,
+        "projected_score": projected_score,
     }
 
 
@@ -191,6 +224,10 @@ def deduplicate_and_group(
             description=combined_desc,
             resolved_issue_ids=all_ids,
             resolved_issue_count=issue_count,
+            cwe=next((item.cwe for item in group if item.cwe), None),
+            references=[f"https://osv.dev/vulnerability/{c}" for c in all_cves[:3]],
+            why_it_matters=None,
+            how_to_fix_manually=suggested_fix,
         )
         consolidated_deps.append(grouped_finding)
 
@@ -236,6 +273,21 @@ def deduplicate_and_group(
             existing.resolved_issue_ids.append(f.id)
             existing.resolved_issue_count += 1
 
-    # --- Step C: Final Score Calculation ---
+    # --- Step C: Compute Score Gain per Fix and Rank ---
+    for f in deduped:
+        fclass = f.fix_class if isinstance(f.fix_class, str) else f.fix_class.value
+        sev_val = f.severity if isinstance(f.severity, str) else f.severity.value
+        # MANUAL_ONLY findings excluded from auto-fix gain (Requirement P3)
+        if fclass == FixClass.MANUAL_ONLY.value or fclass == "MANUAL_ONLY":
+            f.score_gain = 0
+            f.auto_fixable = False
+        else:
+            f.auto_fixable = True
+            f.score_gain = SEVERITY_WEIGHTS.get(sev_val, 0)
+
+    # Rank fixes server-side by expected score gain (highest gain first), tie-broken by confidence
+    deduped.sort(key=lambda x: (x.score_gain, x.confidence), reverse=True)
+
+    # --- Step D: Final Score Calculation ---
     score_summary = calculate_health_score(deduped)
     return deduped, score_summary

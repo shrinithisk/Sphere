@@ -1,0 +1,11 @@
+# 10 Historical commit findings in git history
+d0d831d9e3606d2654fef281b7fc22de43837b17:backend/tests/test_gitleaks_config_and_wrapper.py:generic-api-key:39
+a82851656f75cd027609a6ac886215e82035a3b5:backend/tests/test_gitleaks_config_and_wrapper.py:generic-api-key:38
+a46fedb8553129f7acb47aa857b587bec01c200a:backend/tests/test_chat_security_and_selected_publish.py:github-pat:106
+a46fedb8553129f7acb47aa857b587bec01c200a:backend/tests/test_chat_security_and_selected_publish.py:github-pat:112
+f22ed5f27d1ae541270fcabe877f54ce7d0af491:backend/tests/test_security.py:generic-api-key:165
+f22ed5f27d1ae541270fcabe877f54ce7d0af491:backend/tests/test_redaction.py:jwt:153
+f22ed5f27d1ae541270fcabe877f54ce7d0af491:backend/tests/test_redaction.py:github-pat:77
+f22ed5f27d1ae541270fcabe877f54ce7d0af491:backend/tests/test_redaction.py:generic-api-key:151
+f22ed5f27d1ae541270fcabe877f54ce7d0af491:backend/tests/test_redaction.py:generic-api-key:225
+f22ed5f27d1ae541270fcabe877f54ce7d0af491:backend/tests/test_m3_pr_builder.py:github-pat:237

@@ -1,0 +1,38 @@
+# ==============================================================================
+# Render Blueprint Specification for Sphere DevSecOps Engine
+# ==============================================================================
+services:
+  - type: web
+    name: sphere-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    plan: standard # 1 CPU, 2 GB RAM (Standard required for Semgrep AST parsing & git clones)
+    region: oregon
+    healthCheckPath: /health
+    # Single-worker execution with proxy headers is handled directly via Dockerfile CMD.
+    # Docker services use dockerCommand rather than startCommand. Relying on Dockerfile CMD.
+    disk:
+      name: sphere-data
+      mountPath: /var/data
+      sizeGB: 10
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: JWT_SECRET_KEY
+        sync: false # Must be provided by user (minimum 32 characters, e.g. `openssl rand -hex 32`)
+      - key: ALLOWED_ORIGINS
+        sync: false # Must be set to production Vercel frontend URL (e.g. https://sphere-security.vercel.app)
+      - key: MAX_CONCURRENT_SCANS
+        value: "2"
+      - key: DATABASE_PATH
+        value: /var/data/secureflow.db
+      - key: DATA_DIR
+        value: /var/data
+      - key: GROQ_API_KEY
+        sync: false # Groq API Key for AI fix planning & chatbot
+      - key: GEMINI_API_KEY
+        sync: false # Google Gemini API Key
+      - key: CLIENT_IP_HEADER
+        value: xff-rightmost # Options: xff-rightmost | true-client-ip | cf-connecting-ip
+      - key: DEBUG_CLIENT_IP
+        value: "0" # Default off; set to "1" for post-deploy IP resolution verification

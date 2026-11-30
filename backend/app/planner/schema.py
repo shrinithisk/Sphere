@@ -43,6 +43,60 @@ class FixStatus(str, Enum):
     MANUAL = "MANUAL"
 
 
+from urllib.parse import urlparse
+
+ALLOWED_LINK_DOMAINS = {
+    "nvd.nist.gov",
+    "cwe.mitre.org",
+    "github.com",
+    "osv.dev",
+    "semgrep.dev",
+    "hadolint.github.io",
+}
+
+
+def sanitize_external_url(url: Optional[str]) -> Optional[str]:
+    """Ensures external URL is https and belongs to an allowed security domain."""
+    if not url or not isinstance(url, str):
+        return None
+    url = url.strip()
+    if url.lower().startswith(("javascript:", "data:", "file:", "vbscript:")):
+        return None
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme.lower() != "https":
+            return None
+        hostname = (parsed.hostname or "").lower()
+        if any(hostname == allowed or hostname.endswith("." + allowed) for allowed in ALLOWED_LINK_DOMAINS):
+            return url
+    except Exception:
+        pass
+    return None
+
+
+def build_validated_cve_link(cve_str: Optional[str]) -> Optional[str]:
+    """Validates CVE ID format (CVE-YYYY-NNNN+) and builds https link to NVD."""
+    if not cve_str or not isinstance(cve_str, str):
+        return None
+    cves = [c.strip() for c in cve_str.split(",") if c.strip()]
+    for c in cves:
+        match = re.match(r"^CVE-\d{4}-\d{4,}$", c, re.IGNORECASE)
+        if match:
+            return f"https://nvd.nist.gov/vuln/detail/{match.group(0).upper()}"
+    return None
+
+
+def build_validated_cwe_link(cwe_str: Optional[str]) -> Optional[str]:
+    """Validates CWE ID format (CWE-NNN) and builds https link to MITRE."""
+    if not cwe_str or not isinstance(cwe_str, str):
+        return None
+    match = re.search(r"\bCWE-(\d{1,5})\b", str(cwe_str), re.IGNORECASE)
+    if match and int(match.group(1)) < 50000:
+        cwe_num = match.group(1)
+        return f"https://cwe.mitre.org/data/definitions/{cwe_num}.html"
+    return None
+
+
 class UnifiedFinding(BaseModel):
     id: str
     tool: str                          # "gitleaks", "hadolint", "actionlint", "semgrep", "osv"
@@ -79,6 +133,18 @@ class UnifiedFinding(BaseModel):
     pr_url: Optional[str] = None
     branch_name: Optional[str] = None
 
+    # Module P3: Score transparency, prioritization and scanner-derived guidance
+    score_gain: int = 0
+    auto_fixable: bool = True
+    cvss_score: Optional[float] = None
+    cvss_vector: Optional[str] = None
+    cwe: Optional[str] = None
+    cwe_link: Optional[str] = None
+    cve_link: Optional[str] = None
+    references: List[str] = Field(default_factory=list)
+    why_it_matters: Optional[str] = None
+    how_to_fix_manually: Optional[str] = None
+
     model_config = ConfigDict(use_enum_values=True)
 
     def __init__(self, **data):
@@ -92,6 +158,31 @@ class UnifiedFinding(BaseModel):
                 package=self.package,
                 line_text=self.description,
             )
+
+        # Validate and construct cve_link server-side with domain allowlist
+        if self.cve_link:
+            self.cve_link = sanitize_external_url(self.cve_link)
+        if not self.cve_link and self.cve and self.cve != "N/A":
+            self.cve_link = build_validated_cve_link(str(self.cve))
+
+        # Validate and construct cwe_link server-side with domain allowlist
+        if self.cwe_link:
+            self.cwe_link = sanitize_external_url(self.cwe_link)
+        if not self.cwe_link and self.cwe:
+            self.cwe_link = build_validated_cwe_link(str(self.cwe))
+
+        # Sanitize references against domain allowlist (dropping javascript: etc.)
+        if self.references:
+            cleaned_refs = []
+            for r in self.references:
+                safe_r = sanitize_external_url(r)
+                if safe_r and safe_r not in cleaned_refs:
+                    cleaned_refs.append(safe_r)
+            self.references = cleaned_refs
+
+        # Determine auto_fixable
+        fclass = self.fix_class if isinstance(self.fix_class, str) else self.fix_class.value
+        self.auto_fixable = (fclass != FixClass.MANUAL_ONLY.value)
 
 
 def normalize_severity(sev_str: Any) -> Severity:
@@ -170,6 +261,11 @@ def normalize_gitleaks_finding(raw: Dict[str, Any]) -> UnifiedFinding:
         is_history_leak=is_history,
         resolved_issue_ids=[rule_id],
         resolved_issue_count=1,
+        cwe=raw.get("cwe"),
+        cvss_score=raw.get("cvss_score"),
+        references=[sanitize_external_url(r) for r in raw.get("references", [])] if isinstance(raw.get("references"), list) else [],
+        why_it_matters=None,
+        how_to_fix_manually=rotation_instructions,
     )
 
 
@@ -180,7 +276,8 @@ def normalize_hadolint_finding(raw: Dict[str, Any]) -> UnifiedFinding:
     finding_id = f"HADOLINT-{rule_id}-{file_path}-{line}"
     
     suggestion = raw.get("fix_suggestion") or f"Follow Hadolint guidance for {rule_id}: https://github.com/hadolint/hadolint/wiki/{rule_id}"
-    
+    wiki_ref = sanitize_external_url(f"https://github.com/hadolint/hadolint/wiki/{rule_id}")
+
     return UnifiedFinding(
         id=finding_id,
         tool="hadolint",
@@ -200,6 +297,11 @@ def normalize_hadolint_finding(raw: Dict[str, Any]) -> UnifiedFinding:
         patched_block=raw.get("patched_block"),
         resolved_issue_ids=[rule_id],
         resolved_issue_count=1,
+        cwe=raw.get("cwe"),
+        cvss_score=raw.get("cvss_score"),
+        references=[wiki_ref] if wiki_ref else [],
+        why_it_matters=None,
+        how_to_fix_manually=suggestion,
     )
 
 
@@ -238,16 +340,21 @@ def normalize_actionlint_finding(raw: Dict[str, Any]) -> UnifiedFinding:
         patched_block=raw.get("patched_block"),
         resolved_issue_ids=[rule_id],
         resolved_issue_count=1,
+        cwe=raw.get("cwe"),
+        cvss_score=raw.get("cvss_score"),
+        references=[sanitize_external_url(r) for r in raw.get("references", [])] if isinstance(raw.get("references"), list) else [],
+        why_it_matters=None,
+        how_to_fix_manually=suggestion,
     )
 
 
 def normalize_semgrep_finding(raw: Dict[str, Any]) -> UnifiedFinding:
-    rule_id = raw.get("id") or "semgrep-rule"
+    rule_id = raw.get("rule_id") or raw.get("id") or "semgrep-rule"
     file_path = clean_file_path(raw.get("file", ""))
     line = int(raw.get("line")) if raw.get("line") is not None else 1
     finding_id = f"SEMGREP-{rule_id}-{file_path}-{line}"
     
-    desc = raw.get("description", "")
+    desc = raw.get("description") or ""
     rule_lower = rule_id.lower()
     
     # If semgrep caught an exposed secret or auth bypass logic, mark MANUAL_ONLY
@@ -264,6 +371,41 @@ def normalize_semgrep_finding(raw: Dict[str, Any]) -> UnifiedFinding:
         suggestion = raw.get("fix_suggestion") or f"Remediate SAST flaw ({rule_id})"
         # Requirement B2: Semgrep/LLM code patches are always draft-only until GitHub CI passes
         draft_only = True
+
+    meta = {}
+    if isinstance(raw.get("extra"), dict) and isinstance(raw.get("extra", {}).get("metadata"), dict):
+        meta = raw["extra"]["metadata"]
+    elif isinstance(raw.get("metadata"), dict):
+        meta = raw["metadata"]
+
+    raw_cwe = meta.get("cwe") or raw.get("cwe")
+    if isinstance(raw_cwe, list):
+        cwe = raw_cwe[0] if raw_cwe else None
+    else:
+        cwe = str(raw_cwe) if raw_cwe else None
+
+    raw_cvss = meta.get("cvss") or meta.get("cvss_score") or raw.get("cvss") or raw.get("cvss_score")
+    cvss_score = None
+    cvss_vector = str(meta.get("cvss_vector") or raw.get("cvss_vector") or "") or None
+    if raw_cvss is not None:
+        if isinstance(raw_cvss, str) and raw_cvss.startswith("CVSS:"):
+            cvss_vector = raw_cvss
+        else:
+            try:
+                cvss_score = float(raw_cvss)
+            except (ValueError, TypeError):
+                pass
+
+    raw_refs = meta.get("references") or raw.get("references") or []
+    if isinstance(raw_refs, str):
+        raw_refs = [raw_refs]
+    shortlink = meta.get("shortlink")
+    if shortlink and shortlink not in raw_refs:
+        raw_refs = [shortlink] + list(raw_refs)
+    refs = [sanitize_external_url(r) for r in raw_refs]
+    references = [r for r in refs if r]
+
+    why_it_matters = meta.get("message") or None
 
     return UnifiedFinding(
         id=finding_id,
@@ -285,6 +427,12 @@ def normalize_semgrep_finding(raw: Dict[str, Any]) -> UnifiedFinding:
         patched_block=raw.get("patched_block"),
         resolved_issue_ids=[rule_id],
         resolved_issue_count=1,
+        cwe=cwe,
+        cvss_score=cvss_score,
+        cvss_vector=cvss_vector,
+        references=references,
+        why_it_matters=why_it_matters,
+        how_to_fix_manually=suggestion,
     )
 
 
@@ -311,6 +459,32 @@ def normalize_osv_finding(raw: Dict[str, Any]) -> UnifiedFinding:
     cve_val = raw.get("cve", "N/A")
     cve_list = [c.strip() for c in cve_val.split(",") if c.strip()] if cve_val else [rule_id]
 
+    db_spec = raw.get("database_specific") if isinstance(raw.get("database_specific"), dict) else {}
+    cwe_ids_list = db_spec.get("cwe_ids") or raw.get("cwe_ids")
+    first_cwe = cwe_ids_list[0] if isinstance(cwe_ids_list, list) and cwe_ids_list else None
+    raw_cwe = raw.get("cwe") or first_cwe
+    cwe = str(raw_cwe) if raw_cwe else None
+
+    raw_cvss = raw.get("cvss_score") or raw.get("cvss")
+    cvss_score = None
+    if raw_cvss is not None:
+        try:
+            cvss_score = float(raw_cvss)
+        except (ValueError, TypeError):
+            pass
+
+    cvss_vector = str(raw.get("cvss_vector") or "") or None
+    if not cvss_vector and isinstance(raw.get("severity_info"), list):
+        for s_item in raw["severity_info"]:
+            if isinstance(s_item, dict) and s_item.get("score"):
+                cvss_vector = str(s_item["score"])
+                break
+
+    adv_ref = sanitize_external_url(f"https://osv.dev/vulnerability/{cve_list[0]}") if cve_list else None
+    references = [adv_ref] if adv_ref else []
+
+    why_it_matters = raw.get("summary") or None
+
     return UnifiedFinding(
         id=finding_id,
         tool="osv",
@@ -334,6 +508,12 @@ def normalize_osv_finding(raw: Dict[str, Any]) -> UnifiedFinding:
         code_snippet=raw.get("code_snippet"),
         resolved_issue_ids=cve_list,
         resolved_issue_count=len(cve_list),
+        cwe=cwe,
+        cvss_score=cvss_score,
+        cvss_vector=cvss_vector,
+        references=references,
+        why_it_matters=why_it_matters,
+        how_to_fix_manually=suggestion,
     )
 
 
@@ -341,18 +521,18 @@ def normalize_finding(raw: Dict[str, Any]) -> UnifiedFinding:
     """Normalizes any scanner raw dictionary into a UnifiedFinding instance."""
     tool = str(raw.get("tool", "")).lower()
     if tool == "gitleaks":
-        return normalize_gitleaks_finding(raw)
+        f = normalize_gitleaks_finding(raw)
     elif tool == "hadolint":
-        return normalize_hadolint_finding(raw)
+        f = normalize_hadolint_finding(raw)
     elif tool == "actionlint":
-        return normalize_actionlint_finding(raw)
+        f = normalize_actionlint_finding(raw)
     elif tool == "semgrep":
-        return normalize_semgrep_finding(raw)
+        f = normalize_semgrep_finding(raw)
     elif tool == "osv":
-        return normalize_osv_finding(raw)
+        f = normalize_osv_finding(raw)
     else:
         file_path = clean_file_path(raw.get("file", ""))
-        desc = raw.get("description", "")
+        desc = raw.get("description") or ""
         if "secret" in desc.lower() or "token" in desc.lower():
             cat = Category.SECRET
             fclass = FixClass.MANUAL_ONLY
@@ -369,7 +549,7 @@ def normalize_finding(raw: Dict[str, Any]) -> UnifiedFinding:
             cat = Category.CODE
             fclass = FixClass.AUTO_VERIFIED
             
-        return UnifiedFinding(
+        f = UnifiedFinding(
             id=raw.get("id", f"CUSTOM-{file_path}-{raw.get('line', 1)}"),
             tool=tool or "unknown",
             rule_id=raw.get("rule_id") or raw.get("id") or "generic-rule",
@@ -391,3 +571,20 @@ def normalize_finding(raw: Dict[str, Any]) -> UnifiedFinding:
             resolved_issue_ids=[raw.get("id", "issue")],
             resolved_issue_count=1,
         )
+
+    # Preserve pre-existing enriched attributes if present in raw dict
+    for attr in (
+        "score_gain",
+        "cvss_score",
+        "cvss_vector",
+        "cwe",
+        "cwe_link",
+        "cve_link",
+        "references",
+        "why_it_matters",
+        "how_to_fix_manually",
+    ):
+        val = raw.get(attr)
+        if val is not None and getattr(f, attr, None) in (None, 0, [], ""):
+            setattr(f, attr, val)
+    return f

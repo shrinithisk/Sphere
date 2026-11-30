@@ -3,11 +3,15 @@ import axios from 'axios';
 import { 
   ShieldAlert, LogOut, Terminal, UploadCloud, Globe, RefreshCw, 
   CheckCircle2, XCircle, Info, ExternalLink, Calendar, ChevronRight, MessageSquare, GitBranch,
-  Trash2, FileText, Layers, Sun, Moon, Lock, Sparkles, Flame
+  Trash2, FileText, Layers, Sun, Moon, Lock, Sparkles, Flame,
+  Download, GitCompare, History, AlertTriangle, Cpu
 } from 'lucide-react';
 import YAMLDiff from './YAMLDiff';
 import AIAssistantTab from './AIAssistantTab';
 import MarkdownRenderer from './MarkdownRenderer';
+import PlanStepper from './PlanStepper';
+import VerificationModal from './VerificationModal';
+import MLStudio from './MLStudio';
 import { API_BASE_URL } from '../config';
 
 const capitalizeSentences = (text) => {
@@ -130,6 +134,171 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
   const [expandedFindings, setExpandedFindings] = useState({});
   const [applyingFix, setApplyingFix] = useState(null);
   const [githubToken, setGithubToken] = useState(''); // Stored strictly in React memory; never in localStorage/sessionStorage
+  const [verificationData, setVerificationData] = useState(null);
+  const [isVerificationModalOpen, setIsVerificationModalOpen] = useState(false);
+  const [isRefreshingCI, setIsRefreshingCI] = useState(false);
+  const [selectedFixIds, setSelectedFixIds] = useState([]);
+  const [backendHealthy, setBackendHealthy] = useState(true);
+  const [mergingPr, setMergingPr] = useState(null);
+  const [syncingPr, setSyncingPr] = useState(null);
+  const [prMergeStatus, setPrMergeStatus] = useState({});
+
+  // Module P2: Export handlers
+  const handleDownloadExport = async (format) => {
+    if (!activeScan) return;
+    try {
+      const resp = await axios.get(`${API_BASE_URL}/api/scans/${activeScan.id}/export/${format}`, {
+        headers,
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(new Blob([resp.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `sphere-scan-${activeScan.id}.${format}`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error(`Export ${format} failed:`, err);
+    }
+  };
+
+  // Module P2: False positive / accepted risk state & handlers
+  const [ignoreModalFinding, setIgnoreModalFinding] = useState(null);
+  const [ignoreReason, setIgnoreReason] = useState('');
+  const [ignoreStatus, setIgnoreStatus] = useState('accepted_risk');
+  const [isIgnoreSubmitting, setIsIgnoreSubmitting] = useState(false);
+
+  const handleOpenIgnoreModal = (finding) => {
+    setIgnoreModalFinding(finding);
+    setIgnoreReason('');
+    setIgnoreStatus('accepted_risk');
+  };
+
+  const handleSubmitIgnore = async (e) => {
+    e?.preventDefault();
+    if (!ignoreModalFinding || !activeScan) return;
+    const fp = ignoreModalFinding.fingerprint || ignoreModalFinding.id;
+    setIsIgnoreSubmitting(true);
+    try {
+      await axios.post(
+        `${API_BASE_URL}/api/scans/${activeScan.id}/findings/${encodeURIComponent(fp)}/ignore`,
+        { reason: ignoreReason || 'Accepted risk documented by user', status: ignoreStatus },
+        { headers }
+      );
+      setIgnoreModalFinding(null);
+      await fetchScanDetail(activeScan.id);
+      await fetchHistory(false);
+    } catch (err) {
+      console.error('Failed to ignore finding:', err);
+    } finally {
+      setIsIgnoreSubmitting(false);
+    }
+  };
+
+  const handleUnignoreFinding = async (fp) => {
+    if (!activeScan) return;
+    try {
+      await axios.delete(
+        `${API_BASE_URL}/api/scans/${activeScan.id}/findings/${encodeURIComponent(fp)}/ignore`,
+        { headers }
+      );
+      await fetchScanDetail(activeScan.id);
+      await fetchHistory(false);
+    } catch (err) {
+      console.error('Failed to unignore finding:', err);
+    }
+  };
+
+  // Module P2: Scan Diff state and handlers
+  const [isDiffModalOpen, setIsDiffModalOpen] = useState(false);
+  const [diffBaseScanId, setDiffBaseScanId] = useState('');
+  const [diffTargetScanId, setDiffTargetScanId] = useState('');
+  const [diffResult, setDiffResult] = useState(null);
+  const [diffLoading, setDiffLoading] = useState(false);
+  const [diffError, setDiffError] = useState('');
+
+  const handleOpenDiffModal = () => {
+    if (history.length >= 2) {
+      const currIdx = history.findIndex(s => s.id === activeScan?.id);
+      if (currIdx !== -1 && currIdx < history.length - 1) {
+        setDiffBaseScanId(history[currIdx + 1].id);
+        setDiffTargetScanId(history[currIdx].id);
+      } else {
+        setDiffBaseScanId(history[1].id);
+        setDiffTargetScanId(history[0].id);
+      }
+    } else if (history.length === 1) {
+      setDiffBaseScanId(history[0].id);
+      setDiffTargetScanId(history[0].id);
+    }
+    setDiffResult(null);
+    setDiffError('');
+    setIsDiffModalOpen(true);
+  };
+
+  const handleFetchDiff = async () => {
+    if (!diffBaseScanId || !diffTargetScanId) return;
+    setDiffLoading(true);
+    setDiffError('');
+    try {
+      const resp = await axios.get(
+        `${API_BASE_URL}/api/scans/diff?base_id=${diffBaseScanId}&target_id=${diffTargetScanId}`,
+        { headers }
+      );
+      setDiffResult(resp.data);
+    } catch (err) {
+      setDiffError(err.response?.data?.detail || 'Failed to compare scans');
+    } finally {
+      setDiffLoading(false);
+    }
+  };
+
+  const checkBackendHealth = async () => {
+    try {
+      const res = await axios.get(`${API_BASE_URL}/health`, { timeout: 4000 });
+      if (res.status === 200) {
+        setBackendHealthy(true);
+      } else {
+        setBackendHealthy(false);
+      }
+    } catch (err) {
+      setBackendHealthy(false);
+    }
+  };
+
+  useEffect(() => {
+    checkBackendHealth();
+    const timer = setInterval(checkBackendHealth, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (verificationData?.applied_fixes) {
+      setSelectedFixIds(prev => {
+        const available = verificationData.applied_fixes.map(f => f.id);
+        if (!prev || prev.length === 0) return available;
+        const valid = prev.filter(id => available.includes(id));
+        return valid.length > 0 ? valid : available;
+      });
+    }
+  }, [verificationData?.applied_fixes]);
+
+  const handleToggleSelectFix = (fixId) => {
+    setSelectedFixIds(prev =>
+      prev.includes(fixId) ? prev.filter(id => id !== fixId) : [...prev, fixId]
+    );
+  };
+
+  const handleSelectAllFixes = (select) => {
+    if (!verificationData?.applied_fixes) return;
+    if (select) {
+      setSelectedFixIds(verificationData.applied_fixes.map(f => f.id));
+    } else {
+      setSelectedFixIds([]);
+    }
+  };
 
   useEffect(() => {
     localStorage.setItem('pr_policy', prPolicy);
@@ -184,7 +353,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
 
   const fetchScannerStatus = async () => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/api/scanners/status`);
+      const response = await axios.get(`${API_BASE_URL}/api/scanners/status`, { headers });
       setScannerStatus(response.data);
     } catch (err) {
       console.error("Failed to fetch scanner status:", err);
@@ -197,10 +366,133 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
     try {
       const response = await axios.get(`${API_BASE_URL}/api/scans/${scanId}`, { headers });
       setActiveScan({ ...response.data, id: scanId });
+      fetchVerificationStatus(scanId);
     } catch (err) {
       setError("Failed to load report details.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchVerificationStatus = async (scanId) => {
+    const targetId = scanId || activeScan?.id;
+    if (!targetId) return;
+    try {
+      const resp = await axios.get(`${API_BASE_URL}/api/scans/${targetId}/verify/status`, { headers });
+      setVerificationData(resp.data);
+    } catch (err) {
+      console.error("Failed to fetch verification status:", err);
+    }
+  };
+
+  const handleDownloadPatch = async () => {
+    if (!activeScan?.id) return;
+    try {
+      const resp = await axios.get(`${API_BASE_URL}/api/scans/${activeScan.id}/patch`, {
+        headers,
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(new Blob([resp.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `sphere-scan-${activeScan.id}.patch`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (err) {
+      const msg = err.response?.data?.detail || err.message || "Failed to download patch";
+      alert(typeof msg === 'object' ? JSON.stringify(msg) : String(msg));
+    }
+  };
+
+  useEffect(() => {
+    if (activeScan?.id) {
+      fetchVerificationStatus(activeScan.id);
+    } else {
+      setVerificationData(null);
+    }
+  }, [activeScan?.id]);
+
+  useEffect(() => {
+    if (!activeScan?.id || verificationData?.status !== 'RUNNING') return;
+    const interval = setInterval(() => {
+      fetchVerificationStatus(activeScan.id);
+    }, 2500);
+    return () => clearInterval(interval);
+  }, [activeScan?.id, verificationData?.status]);
+
+  // Requirement M4: Polling /prs/refresh-ci every ~30 seconds for up to ~15 minutes
+  useEffect(() => {
+    if (!activeScan?.id || !verificationData?.published_prs || verificationData.published_prs.length === 0) {
+      return;
+    }
+
+    const hasUnfinishedPRs = verificationData.published_prs.some(pr => {
+      const ci = pr.ci_status;
+      if (!ci) return true;
+      if (ci.status === 'in_progress' || ci.status === 'queued' || ci.status === 'pending') return true;
+      return false;
+    });
+
+    if (!hasUnfinishedPRs) return;
+
+    let pollCount = 0;
+    const maxPolls = 30; // 30 * 30s = 15 minutes
+
+    const pollCI = async () => {
+      if (pollCount >= maxPolls) return;
+      pollCount++;
+      try {
+        const resp = await axios.post(
+          `${API_BASE_URL}/api/scans/${activeScan.id}/prs/refresh-ci`,
+          {},
+          {
+            headers: {
+              ...headers,
+              'X-GitHub-Token': githubToken ? githubToken.trim() : '',
+            }
+          }
+        );
+        if (resp.data.published_prs) {
+          setVerificationData(prev => ({
+            ...prev,
+            published_prs: resp.data.published_prs,
+          }));
+        }
+      } catch (err) {
+        console.error("Auto-polling CI status failed:", err);
+      }
+    };
+
+    const ciInterval = setInterval(pollCI, 30000);
+    return () => clearInterval(ciInterval);
+  }, [activeScan?.id, verificationData?.published_prs, githubToken]);
+
+  const handleManualRefreshCI = async () => {
+    if (!activeScan?.id) return;
+    setIsRefreshingCI(true);
+    try {
+      const resp = await axios.post(
+        `${API_BASE_URL}/api/scans/${activeScan.id}/prs/refresh-ci`,
+        {},
+        {
+          headers: {
+            ...headers,
+            'X-GitHub-Token': githubToken ? githubToken.trim() : '',
+          }
+        }
+      );
+      if (resp.data.published_prs) {
+        setVerificationData(prev => ({
+          ...prev,
+          published_prs: resp.data.published_prs,
+        }));
+      }
+    } catch (err) {
+      console.error("Manual refresh CI failed:", err);
+      alert("Failed to refresh CI: " + (err.response?.data?.detail || err.message));
+    } finally {
+      setIsRefreshingCI(false);
     }
   };
 
@@ -360,6 +652,83 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
     }
   };
 
+  const handleMergePr = async (prNumber) => {
+    if (!activeScan || !prNumber) return;
+    if (!githubToken || !githubToken.trim()) {
+      alert("Please provide your GitHub Personal Access Token in the sidebar to merge Pull Requests!");
+      return;
+    }
+    setMergingPr(prNumber);
+    try {
+      const resp = await axios.post(
+        `${API_BASE_URL}/api/scans/${activeScan.id}/prs/${prNumber}/merge`,
+        {},
+        {
+          headers: {
+            ...headers,
+            'X-GitHub-Token': githubToken ? githubToken.trim() : ''
+          }
+        }
+      );
+      setPrMergeStatus(prev => ({
+        ...prev,
+        [prNumber]: { merged: true, message: resp.data.message }
+      }));
+      setActiveScan(prev => {
+        if (!prev) return prev;
+        const newFindings = (prev.findings || []).map(f => {
+          if (f.pr_number === prNumber) {
+            return { ...f, pr_merged: true };
+          }
+          return f;
+        });
+        return { ...prev, findings: newFindings };
+      });
+      alert(`PR #${prNumber} merged into base branch successfully!`);
+    } catch (err) {
+      console.error("Failed to merge PR:", err);
+      const detail = err.response?.data?.detail || err.message;
+      setPrMergeStatus(prev => ({
+        ...prev,
+        [prNumber]: { merged: false, error: detail }
+      }));
+      alert(`Could not merge PR #${prNumber}: ${detail}`);
+    } finally {
+      setMergingPr(null);
+    }
+  };
+
+  const handleSyncPrBranch = async (prNumber) => {
+    if (!activeScan || !prNumber) return;
+    if (!githubToken || !githubToken.trim()) {
+      alert("Please provide your GitHub Personal Access Token to sync PR branch!");
+      return;
+    }
+    setSyncingPr(prNumber);
+    try {
+      await axios.post(
+        `${API_BASE_URL}/api/scans/${activeScan.id}/prs/${prNumber}/sync-branch`,
+        {},
+        {
+          headers: {
+            ...headers,
+            'X-GitHub-Token': githubToken ? githubToken.trim() : ''
+          }
+        }
+      );
+      alert(`PR #${prNumber} branch successfully synchronized with base branch! You can now merge cleanly.`);
+      setPrMergeStatus(prev => ({
+        ...prev,
+        [prNumber]: { merged: false, error: null }
+      }));
+    } catch (err) {
+      console.error("Failed to sync branch:", err);
+      alert("Failed to sync branch: " + (err.response?.data?.detail || err.message));
+    } finally {
+      setSyncingPr(null);
+    }
+  };
+
   // Filter findings by severity
   const filteredFindings = activeScan?.findings?.filter(f => 
     severityFilter === 'All' ? true : f.severity === severityFilter
@@ -392,6 +761,17 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
             >
               <Terminal className="w-3.5 h-3.5" />
               Security Overview
+            </button>
+            <button
+              onClick={() => setActiveTab('remediation')}
+              className={`px-4 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                activeTab === 'remediation'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Remediation Pipeline
             </button>
             <button
               onClick={() => setActiveTab('audit')}
@@ -427,6 +807,17 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
               Dependency Audit
             </button>
             <button
+              onClick={() => setActiveTab('ml-studio')}
+              className={`px-4 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                activeTab === 'ml-studio'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Cpu className="w-3.5 h-3.5" />
+              ML Intelligence
+            </button>
+            <button
               onClick={() => setActiveTab('ai-assistant')}
               className={`px-4 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
                 activeTab === 'ai-assistant'
@@ -457,6 +848,26 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
            </button>
          </div>
        </header>
+
+      {/* Reconnecting / Service Transition Banner */}
+      {!backendHealthy && (
+        <div className="bg-amber-500/15 border-b border-amber-500/30 px-6 py-2.5 flex items-center justify-between text-amber-300 text-xs sm:text-sm">
+          <div className="flex items-center gap-2">
+            <RefreshCw className="w-4 h-4 text-amber-400 flex-shrink-0 animate-spin" />
+            <span>
+              <strong>Connecting to Sphere Server:</strong> Reconnecting to backend at{' '}
+              <code className="bg-amber-950/60 px-1.5 py-0.5 rounded text-amber-200">{API_BASE_URL}</code>.
+              During automated redeployments or disk re-attachment, services experience a brief transition gap (~15–30s).
+            </span>
+          </div>
+          <button
+            onClick={checkBackendHealth}
+            className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 rounded text-xs font-semibold transition"
+          >
+            Retry Connection
+          </button>
+        </div>
+      )}
 
       {/* Main Content Area */}
       <div className="flex-1 max-w-[1600px] w-full mx-auto p-6">
@@ -695,17 +1106,180 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                     Generated on {activeScan.created_at ? new Date(activeScan.created_at).toLocaleString() : new Date().toLocaleString()}
                   </p>
                 </div>
-                <button
-                  onClick={() => window.print()}
-                  className="px-4 py-2.5 bg-indigo-650 hover:bg-indigo-600 border border-indigo-500/20 hover:border-indigo-500/40 text-xs font-semibold text-slate-100 rounded-xl flex items-center gap-1.5 transition-all shadow-md focus:outline-none no-print-btn"
-                >
-                  <FileText className="w-4 h-4" />
-                  Save as PDF
-                </button>
+                <div className="flex flex-wrap items-center gap-2 no-print-btn">
+                  {history.length > 1 && (
+                    <button
+                      onClick={handleOpenDiffModal}
+                      className="px-3 py-2 bg-slate-800 hover:bg-slate-750 border border-slate-700 hover:border-slate-600 text-xs font-semibold text-slate-200 rounded-xl flex items-center gap-1.5 transition-all shadow-sm focus:outline-none cursor-pointer"
+                      title="Compare scan findings against previous runs"
+                    >
+                      <GitCompare className="w-3.5 h-3.5 text-indigo-400" />
+                      Diff Scans
+                    </button>
+                  )}
+                  <button
+                    onClick={() => handleDownloadExport('pdf')}
+                    className="px-3 py-2 bg-slate-900 hover:bg-slate-850 border border-slate-800 hover:border-slate-700 text-xs font-semibold text-slate-200 rounded-xl flex items-center gap-1.5 transition-all shadow-sm focus:outline-none cursor-pointer"
+                    title="Export PDF Report"
+                  >
+                    <Download className="w-3.5 h-3.5 text-emerald-400" />
+                    PDF
+                  </button>
+                </div>
               </div>
+
+              {/* Module: Dedicated Remediation Pipeline Tab */}
+              {activeTab === 'remediation' && (
+                <div className="space-y-6">
+                  {/* M4: Plan Stepper (Phases 1-6) */}
+                  <PlanStepper
+                scanId={activeScan.id}
+                repoUrl={activeScan.repo_url}
+                sourceType={activeScan.source_type}
+                githubToken={githubToken}
+                token={token}
+                onOpenVerificationModal={() => setIsVerificationModalOpen(true)}
+                verificationData={verificationData}
+                onRefreshVerification={() => fetchVerificationStatus(activeScan.id)}
+                selectedFixIds={selectedFixIds}
+                onToggleSelectFix={handleToggleSelectFix}
+                onSelectAllFixes={handleSelectAllFixes}
+              />
+
+              {/* M4: Published PRs & GitHub CI Status Tracking Card */}
+              {verificationData?.published_prs?.length > 0 && (
+                <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-slate-800/80 pb-4 gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <GitBranch className="w-4 h-4 text-indigo-400" />
+                      <h3 className="text-sm font-semibold text-slate-100">
+                        Published Pull Requests & GitHub Actions CI Status
+                      </h3>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 font-mono">
+                        {verificationData.published_prs.length} PR{verificationData.published_prs.length !== 1 ? 's' : ''}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-[11px] text-slate-500 hidden sm:inline">
+                        Polling active during session
+                      </span>
+                      <button
+                        onClick={handleManualRefreshCI}
+                        disabled={isRefreshingCI}
+                        className="px-3 py-1.5 bg-slate-900 hover:bg-slate-850 border border-slate-750 text-slate-200 text-xs font-medium rounded-xl flex items-center gap-1.5 transition-all shadow-sm"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingCI ? 'animate-spin text-indigo-400' : 'text-slate-400'}`} />
+                        Refresh CI
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {verificationData.published_prs.map((pr, idx) => {
+                      const ci = pr.ci_status || {};
+                      const isPassing = ci.all_passed === true || ci.conclusion === 'success';
+                      const isFailing = ci.all_passed === false || ci.conclusion === 'failure';
+                      const isRunning = ci.status === 'in_progress';
+                      const isPending = ci.status === 'queued' || ci.status === 'pending';
+                      const isNeverStarted = !isPassing && !isFailing && !isRunning && !isPending;
+
+                      return (
+                        <div key={idx} className="bg-slate-950/70 border border-slate-850 p-4 rounded-xl flex flex-col justify-between gap-3">
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="px-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[10px] font-mono text-indigo-300 font-semibold uppercase">
+                                {pr.group}
+                              </span>
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-medium border ${
+                                pr.draft
+                                  ? 'bg-amber-500/10 text-amber-300 border-amber-500/20'
+                                  : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                              }`}>
+                                {pr.draft ? 'Draft PR' : 'Ready for Review'}
+                              </span>
+                            </div>
+                            <h4 className="text-xs font-semibold text-slate-200 font-mono truncate">
+                              Branch: {pr.branch}
+                            </h4>
+                            <p className="text-[11px] text-slate-400">
+                              {pr.commit_count || 1} verified commit(s) chained via Git Data API
+                            </p>
+                          </div>
+
+                          <div className="flex items-center justify-between border-t border-slate-900 pt-3">
+                            <div>
+                              {isPassing && (
+                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-[10px] font-semibold">
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  CI Passing
+                                </span>
+                              )}
+                              {isFailing && (
+                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-red-500/10 border border-red-500/30 text-red-400 font-mono text-[10px] font-semibold">
+                                  <XCircle className="w-3.5 h-3.5" />
+                                  CI Failing
+                                </span>
+                              )}
+                              {isRunning && (
+                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-blue-500/10 border border-blue-500/30 text-blue-400 font-mono text-[10px] font-semibold animate-pulse">
+                                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                  CI Running
+                                </span>
+                              )}
+                              {isPending && (
+                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 font-mono text-[10px] font-semibold">
+                                  Queued / Pending
+                                </span>
+                              )}
+                              {isNeverStarted && (
+                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400 font-mono text-[10px] font-medium">
+                                  Not Started
+                                </span>
+                              )}
+                            </div>
+
+                            {pr.pr_url && (
+                              <a
+                                href={pr.pr_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-3 py-1 bg-indigo-600 hover:bg-indigo-550 text-white rounded-lg text-xs font-medium flex items-center gap-1 shadow-sm transition-all"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                View PR #{pr.pr_number || ''}
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+                </div>
+              )}
 
               {activeTab === 'dashboard' && (
                 <>
+                  {/* Quick Jump to Remediation Pipeline */}
+                  <div className="bg-gradient-to-r from-indigo-950/40 via-purple-950/30 to-slate-900 border border-indigo-500/20 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
+                        <Sparkles className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-100">6-Phase Automated Remediation Pipeline</h4>
+                        <p className="text-xs text-slate-400">Step-by-step fix orchestration, sandboxed verification, diff inspection, and draft PR publishing.</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('remediation')}
+                      className="px-4 py-2 bg-indigo-650 hover:bg-indigo-600 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 shrink-0 cursor-pointer focus:outline-none"
+                    >
+                      Open Remediation Page <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+
                   {/* Health Score Summary Row */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     {/* Repository score */}
@@ -720,15 +1294,27 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                     </div>
 
                     {/* Pipeline Score */}
-                    <div className="bg-slate-900/60 border border-slate-800 p-5 rounded-2xl flex items-center gap-4 shadow-lg">
-                      <div className="w-16 h-16 rounded-full border-4 border-purple-500 flex items-center justify-center shrink-0">
-                        <span className="text-xl font-bold text-slate-100">{activeScan.health_scores?.pipeline_score ?? 100}</span>
+                    {activeScan.health_scores?.pipeline_score != null ? (
+                      <div className="bg-slate-900/60 border border-slate-800 p-5 rounded-2xl flex items-center gap-4 shadow-lg">
+                        <div className="w-16 h-16 rounded-full border-4 border-purple-500 flex items-center justify-center shrink-0">
+                          <span className="text-xl font-bold text-slate-100">{activeScan.health_scores.pipeline_score}</span>
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-slate-100">Pipeline Health</h3>
+                          <p className="text-xs text-slate-400 mt-1">CI/CD YAML configuration score</p>
+                        </div>
                       </div>
-                      <div>
-                        <h3 className="font-bold text-slate-100">Pipeline Health</h3>
-                        <p className="text-xs text-slate-400 mt-1">CI/CD YAML configuration score</p>
+                    ) : (
+                      <div className="bg-slate-900/60 border border-slate-800 p-5 rounded-2xl flex items-center gap-4 shadow-lg">
+                        <div className="w-16 h-16 rounded-full border-4 border-slate-800 flex items-center justify-center shrink-0">
+                          <span className="text-sm font-bold text-slate-500 font-mono">N/A</span>
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-slate-100">Pipeline Health</h3>
+                          <p className="text-xs text-slate-400 mt-1">No CI/CD workflows detected</p>
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* Total Alerts Count */}
                     <div className="bg-slate-900/60 border border-slate-800 p-5 rounded-2xl flex items-center gap-4 shadow-lg">
@@ -741,6 +1327,41 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                       </div>
                     </div>
                   </div>
+
+
+
+                  {/* Module P2: Scan History & Score-Over-Time Timeline */}
+                  {history.length > 1 && (
+                    <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
+                      <div className="flex items-center justify-between border-b border-slate-850 pb-2">
+                        <div className="flex items-center gap-2">
+                          <History className="w-4 h-4 text-indigo-400" />
+                          <h4 className="text-sm font-bold text-slate-200">Repository Health Score Over Time</h4>
+                        </div>
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          {history.length} scans tracked
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 overflow-x-auto py-2">
+                        {[...history].reverse().map((s) => (
+                          <div
+                            key={s.id}
+                            onClick={() => fetchScanDetail(s.id)}
+                            className={`cursor-pointer px-3.5 py-2.5 rounded-xl border text-center transition-all min-w-[100px] flex-shrink-0 ${
+                              s.id === activeScan.id
+                                ? 'bg-indigo-950/40 border-indigo-500/50 text-indigo-200 shadow-md'
+                                : 'bg-slate-950/40 border-slate-800 hover:border-slate-700 text-slate-400'
+                            }`}
+                          >
+                            <span className="text-lg font-bold font-mono block text-slate-100">{s.score ?? 100}</span>
+                            <span className="text-[9px] text-slate-500 block truncate mt-0.5">
+                              {new Date(s.created_at).toLocaleDateString()}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* AI Explanation & Attack Scenario Section */}
                   {activeScan.health_scores?.repo_score === 100 ? (
@@ -844,62 +1465,6 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                     </div>
                   </div>
 
-                  {/* Sphere Best-Practice Fix Order Banner */}
-                  <div className="bg-gradient-to-r from-indigo-950/20 via-slate-900/30 to-purple-950/25 border border-indigo-500/20 rounded-2xl p-5 mb-6 text-xs text-indigo-200 shadow-lg shadow-indigo-950/5 relative overflow-hidden backdrop-blur-md">
-                    {/* Glowing highlight orb */}
-                    <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/5 rounded-full blur-xl pointer-events-none" />
-                    
-                    <h4 className="font-bold text-indigo-400 mb-3 flex items-center gap-1.5 uppercase tracking-widest text-[10px]">
-                      <Sparkles className="w-4 h-4 text-indigo-400 animate-pulse" />
-                      Sphere Guideline: Recommended Order of Fixes
-                    </h4>
-                    
-                    <p className="leading-relaxed mb-4 text-slate-400">
-                      To keep your repository clean and ensure all GitHub Actions builds pass:
-                    </p>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      {/* Step 1 */}
-                      <div className="bg-slate-950/40 border border-slate-850 p-3.5 rounded-xl flex flex-col gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[10px] font-bold rounded-md font-mono">
-                            STEP 1
-                          </span>
-                          <h5 className="font-bold text-slate-200 text-xs">Codebase Auto-Fixes</h5>
-                        </div>
-                        <p className="text-[11px] text-slate-400 leading-relaxed">
-                          Click <strong className="text-slate-200">"Apply Auto-Fix"</strong> on the vulnerability cards below to patch security issues in your code files first.
-                        </p>
-                      </div>
-
-                      {/* Step 2 */}
-                      <div className="bg-slate-950/40 border border-slate-850 p-3.5 rounded-xl flex flex-col gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 bg-purple-500/10 border border-purple-500/20 text-purple-400 text-[10px] font-bold rounded-md font-mono">
-                            STEP 2
-                          </span>
-                          <h5 className="font-bold text-slate-200 text-xs">Workflow Auto-Deploy</h5>
-                        </div>
-                        <p className="text-[11px] text-slate-400 leading-relaxed">
-                          Go to the <strong className="text-slate-200">Workflow Optimizer</strong> tab and click <strong className="text-slate-200">"Auto-Deploy to GitHub"</strong> to add the secure build pipeline.
-                        </p>
-                      </div>
-
-                      {/* Step 3 */}
-                      <div className="bg-slate-950/40 border border-slate-850 p-3.5 rounded-xl flex flex-col gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-bold rounded-md font-mono">
-                            STEP 3
-                          </span>
-                          <h5 className="font-bold text-slate-200 text-xs">Clean up Old Workflows</h5>
-                        </div>
-                        <p className="text-[11px] text-slate-400 leading-relaxed">
-                          Go to your repository on GitHub and delete old or broken YAML files inside <code className="px-1 py-0.5 bg-slate-950 border border-slate-850 rounded font-mono text-[10px] text-purple-300">.github/workflows/</code> to prevent failed checks.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
                   {filteredFindings.length === 0 ? (
                     <p className="text-xs text-slate-500 italic py-6 text-center">No vulnerabilities found matching filter criteria.</p>
                   ) : (
@@ -923,6 +1488,16 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                               }`}>
                                 {finding.severity}
                               </span>
+                              {finding.score_gain !== undefined && finding.score_gain > 0 && (
+                                <span className="px-2 py-0.5 bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 rounded-full text-[9px] font-bold">
+                                  Up to +{finding.score_gain} Score Gain
+                                </span>
+                              )}
+                              {finding.cvss_score && (
+                                <span className="px-2 py-0.5 bg-purple-500/15 border border-purple-500/30 text-purple-300 rounded-full text-[9px] font-mono font-bold">
+                                  CVSS {finding.cvss_score}
+                                </span>
+                              )}
                               <span className="px-2 py-0.5 bg-slate-900 border border-slate-800 text-slate-400 rounded-full text-[9px] font-semibold">
                                 {finding.tool?.toUpperCase()}
                               </span>
@@ -932,11 +1507,65 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                               <span className="text-[10px] text-slate-400 font-mono" title={finding.file}>
                                 {finding.file}
                               </span>
+
+                              {/* Module P2: False positive / accepted risk badge and action */}
+                              {finding.is_ignored ? (
+                                <div className="flex items-center gap-1.5">
+                                  <span className="px-2 py-0.5 bg-amber-500/15 border border-amber-500/30 text-amber-300 rounded-full text-[9px] font-bold">
+                                    Accepted Risk ({finding.ignore_reason || 'Documented'})
+                                  </span>
+                                  <button
+                                    onClick={() => handleUnignoreFinding(finding.fingerprint || finding.id)}
+                                    className="text-[10px] text-amber-400 hover:text-amber-300 underline font-semibold focus:outline-none cursor-pointer"
+                                    title="Restore finding to scoring"
+                                  >
+                                    Revert
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => handleOpenIgnoreModal(finding)}
+                                  className="px-2 py-0.5 text-[9px] font-medium text-slate-400 hover:text-slate-200 bg-slate-900 border border-slate-700 hover:border-slate-600 rounded-full transition-colors focus:outline-none cursor-pointer"
+                                  title="Mark this finding as accepted risk or false positive"
+                                >
+                                  Mark False Positive
+                                </button>
+                              )}
                             </div>
                             
                             <h4 className="font-bold text-sm text-slate-200">
                               {finding.type} {finding.cve !== "N/A" && `(${finding.cve})`}
                             </h4>
+
+                            {/* CWE / CVE Links */}
+                            <div className="flex items-center gap-3 flex-wrap text-[10px]">
+                              {finding.cve_link && finding.cve && finding.cve !== "N/A" && (
+                                <a
+                                  href={finding.cve_link}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-indigo-400 hover:text-indigo-300 underline flex items-center gap-1 font-mono font-semibold"
+                                >
+                                  <ExternalLink className="w-3 h-3" />
+                                  {finding.cve}
+                                </a>
+                              )}
+                              {finding.cwe && (
+                                finding.cwe_link ? (
+                                  <a
+                                    href={finding.cwe_link}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-indigo-400 hover:text-indigo-300 underline flex items-center gap-1 font-mono font-semibold"
+                                  >
+                                    <ExternalLink className="w-3 h-3" />
+                                    {finding.cwe}
+                                  </a>
+                                ) : (
+                                  <span className="text-slate-400 font-mono">{finding.cwe}</span>
+                                )
+                              )}
+                            </div>
                             
                             {finding.code_snippet && (
                               <div className="mt-2 bg-slate-950 p-2.5 rounded-lg border border-slate-900 font-mono text-[10px] text-slate-300 break-all leading-normal no-print">
@@ -967,20 +1596,39 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                                 </button>
                               )}
                             </div>
+
+                            {/* Scanner metadata guidance */}
+                            {finding.why_it_matters && (
+                              <div className="bg-slate-900/60 border border-slate-800/80 rounded-lg p-2.5 text-[11px] space-y-0.5">
+                                <span className="font-bold text-indigo-400 block text-[10px] uppercase tracking-wide">
+                                  Why this matters (Scanner metadata):
+                                </span>
+                                <p className="leading-relaxed text-slate-300">{finding.why_it_matters}</p>
+                              </div>
+                            )}
+
+                            {finding.how_to_fix_manually && (
+                              <div className="bg-slate-900/60 border border-slate-800/80 rounded-lg p-2.5 text-[11px] space-y-0.5">
+                                <span className="font-bold text-emerald-400 block text-[10px] uppercase tracking-wide">
+                                  How to fix manually (Scanner remediation):
+                                </span>
+                                <p className="leading-relaxed text-slate-300">{finding.how_to_fix_manually}</p>
+                              </div>
+                            )}
                           </div>
 
-                          {finding.fix_suggestion && (
+                          {(finding.fix_suggestion || finding.suggested_fix || finding.how_to_fix_manually || finding.auto_fixable) && (
                             <div className="md:max-w-xs w-full bg-slate-900/60 p-3 rounded-lg border border-slate-800/80 text-xs text-indigo-200 shrink-0 flex flex-col justify-between">
                               <div>
                                 <span className="font-bold block text-indigo-400 mb-1">Recommendation:</span>
-                                <MarkdownRenderer content={capitalizeSentences(finding.fix_suggestion)} className="text-indigo-200" marginClass="my-0.5" />
+                                <MarkdownRenderer content={capitalizeSentences(finding.fix_suggestion || finding.suggested_fix || finding.how_to_fix_manually || "Automated fix available.")} className="text-indigo-200" marginClass="my-0.5" />
                               </div>
                               <div className="mt-3 border-t border-slate-800/40 pt-2.5">
                                 {finding.fixed ? (
                                   <>
-                                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-950/40 border border-emerald-900/40 text-emerald-400 rounded-lg text-xs font-bold w-full justify-center mb-2.5 animate-pulse">
+                                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-950/40 border border-emerald-900/40 text-emerald-400 rounded-lg text-xs font-bold w-full justify-center mb-2.5">
                                       <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                                      Fix Applied
+                                      PR Created
                                     </span>
                                     <div className="bg-emerald-950/15 border border-emerald-900/30 p-2.5 rounded-lg text-[10px] text-emerald-300 leading-normal">
                                       <span className="font-bold block text-emerald-400 mb-1 uppercase tracking-wider text-[9px]">Fix Details:</span>
@@ -1011,9 +1659,54 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                                         <span className="text-emerald-400 font-bold">+ {finding.patched_block}</span>
                                       </div>
                                       <p className="text-slate-400 leading-relaxed italic">
-                                        {finding.fix_suggestion || "Code hardened to resolve vulnerability."}
+                                        {finding.fix_suggestion || finding.suggested_fix || "Code hardened to resolve vulnerability."}
                                       </p>
                                     </div>
+
+                                    {finding.pr_number && (
+                                      <div className="mt-2.5 pt-2 border-t border-slate-800/80 space-y-2">
+                                        {finding.pr_merged || prMergeStatus[finding.pr_number]?.merged ? (
+                                          <div className="flex items-center gap-1.5 py-1.5 px-3 bg-emerald-500/10 border border-emerald-500/30 rounded-lg text-emerald-400 text-[10px] font-bold justify-center">
+                                            <CheckCircle2 className="w-3.5 h-3.5" />
+                                            <span>Merged to Main (Squash)</span>
+                                          </div>
+                                        ) : (
+                                          <div className="flex flex-col gap-1.5">
+                                            <button
+                                              onClick={() => handleMergePr(finding.pr_number)}
+                                              disabled={mergingPr === finding.pr_number}
+                                              className="w-full py-1.5 px-3 bg-emerald-600 hover:bg-emerald-550 border border-emerald-500/30 text-white rounded-lg text-[10px] font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-sm disabled:opacity-50"
+                                            >
+                                              {mergingPr === finding.pr_number ? (
+                                                <>
+                                                  <RefreshCw className="w-3 h-3 animate-spin text-white" />
+                                                  <span>Merging PR #{finding.pr_number}...</span>
+                                                </>
+                                              ) : (
+                                                <>
+                                                  <GitBranch className="w-3 h-3 text-emerald-200" />
+                                                  <span>Merge PR #{finding.pr_number} (Squash)</span>
+                                                </>
+                                              )}
+                                            </button>
+
+                                            {prMergeStatus[finding.pr_number]?.error && (
+                                              <div className="bg-red-950/20 border border-red-500/30 p-2 rounded-lg text-[9px] text-red-300 space-y-1.5">
+                                                <p className="leading-tight">{prMergeStatus[finding.pr_number].error}</p>
+                                                <button
+                                                  onClick={() => handleSyncPrBranch(finding.pr_number)}
+                                                  disabled={syncingPr === finding.pr_number}
+                                                  className="py-1 px-2.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 rounded text-[9px] font-bold flex items-center gap-1 transition-all"
+                                                >
+                                                  <RefreshCw className={`w-2.5 h-2.5 ${syncingPr === finding.pr_number ? 'animate-spin' : ''}`} />
+                                                  Sync Branch with Main
+                                                </button>
+                                              </div>
+                                            )}
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
                                   </>
                                 ) : (
                                   (() => {
@@ -1037,26 +1730,51 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                                     }
 
                                     return (
-                                      <button
-                                        onClick={() => {
-                                          const originalIndex = activeScan.findings.findIndex(f => f === finding);
-                                          applySecurityFix(originalIndex);
-                                        }}
-                                        disabled={applyingFix !== null}
-                                        className="w-full py-1.5 px-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer focus:outline-none"
-                                      >
-                                        {applyingFix === activeScan.findings.findIndex(f => f === finding) ? (
-                                          <>
-                                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                                            Applying...
-                                          </>
-                                        ) : (
-                                          <>
-                                            <CheckCircle2 className="w-3.5 h-3.5" />
-                                            Apply Auto-Fix
-                                          </>
+                                      <div className="space-y-2 w-full">
+                                        {finding.ci_safety && (
+                                          <div className={`p-2 rounded-lg border text-[10px] ${
+                                            finding.ci_safety.risk_level === 'HIGH_RISK'
+                                              ? 'bg-red-950/25 border-red-500/40 text-red-300'
+                                              : finding.ci_safety.risk_level === 'MODERATE_RISK'
+                                              ? 'bg-yellow-950/25 border-yellow-500/40 text-yellow-300'
+                                              : 'bg-emerald-950/25 border-emerald-500/40 text-emerald-300'
+                                          }`}>
+                                            <div className="flex items-center justify-between font-bold">
+                                              <span className="flex items-center gap-1">
+                                                <Cpu className="w-3 h-3 text-indigo-400" />
+                                                ML CI Safety:
+                                              </span>
+                                              <span className="font-mono">
+                                                {(finding.ci_safety.ci_pass_probability * 100).toFixed(0)}% Pass Likelihood
+                                              </span>
+                                            </div>
+                                            <p className="text-[9px] text-slate-400 mt-1 leading-tight font-sans">
+                                              {finding.ci_safety.recommendation}
+                                            </p>
+                                          </div>
                                         )}
-                                      </button>
+                                        <button
+                                          onClick={() => {
+                                            const originalIndex = activeScan.findings.findIndex(f => f === finding);
+                                            applySecurityFix(originalIndex);
+                                          }}
+                                          disabled={applyingFix !== null}
+                                          title="Create a feature branch and submit a GitHub Pull Request for this fix"
+                                          className="w-full py-2 px-3 bg-indigo-600 hover:bg-indigo-550 border border-indigo-500/30 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer focus:outline-none shadow-sm"
+                                        >
+                                          {applyingFix === activeScan.findings.findIndex(f => f === finding) ? (
+                                            <>
+                                              <RefreshCw className="w-3.5 h-3.5 animate-spin text-white" />
+                                              Submitting PR...
+                                            </>
+                                          ) : (
+                                            <>
+                                              <GitBranch className="w-3.5 h-3.5 text-indigo-200" />
+                                              <span>Create Pull Request</span>
+                                            </>
+                                          )}
+                                        </button>
+                                      </div>
                                     );
                                   })()
                                 )}
@@ -1076,17 +1794,18 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                     <GitBranch className="w-5 h-5 text-indigo-400" />
                     AI GitHub Actions Workflow Optimizer
                   </h2>
-                  {activeScan?.health_scores?.pipeline_score === 100 ? (
-                    <div className="bg-emerald-950/15 border border-emerald-900/30 rounded-2xl p-8 text-center flex flex-col items-center gap-4 my-2 shadow-lg shadow-emerald-950/5">
-                      <div className="w-14 h-14 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center shadow-lg shadow-emerald-500/5 animate-pulse">
-                        <CheckCircle2 className="w-8 h-8" />
+                  {(!activeScan?.optimized_workflows || activeScan.optimized_workflows.length === 0) && activeScan?.health_scores?.pipeline_score == null ? (
+                    <div className="flex flex-col items-center justify-center text-center py-16">
+                      <div className="w-14 h-14 bg-slate-900 rounded-full flex items-center justify-center mb-4 border border-slate-800">
+                        <GitBranch className="w-6 h-6 text-slate-500" />
                       </div>
-                      <div>
-                        <h3 className="text-base font-bold text-emerald-400">CI/CD Workflows Fully Secure!</h3>
-                        <p className="text-xs text-slate-400 mt-1.5 max-w-lg mx-auto leading-relaxed">
-                          Your active GitHub Actions workflows are fully secure and optimized! They use secure 40-character commit SHAs, run with least-privilege permissions, and follow DevSecOps safety guidelines. No adjustments are needed!
-                        </p>
-                      </div>
+                      <h3 className="font-bold text-sm text-slate-200">No CI/CD Workflows in this Repository</h3>
+                      <p className="text-xs text-slate-400 max-w-md mt-2 leading-relaxed">
+                        This repository does not contain GitHub Actions workflow files (<code className="font-mono text-slate-300">.github/workflows/</code> was not found).
+                      </p>
+                      <p className="text-xs text-slate-500 max-w-md mt-1.5 leading-relaxed">
+                        CI/CD workflow YAML files are only needed if your project actively uses GitHub Actions to run automated tests or builds on push/PR. Sphere does not enforce or require workflows for repositories that do not need them.
+                      </p>
                     </div>
                   ) : activeScan?.optimized_workflows && activeScan.optimized_workflows.length > 0 ? (
                     <YAMLDiff 
@@ -1095,14 +1814,16 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                       githubToken={githubToken}
                     />
                   ) : (
-                    <div className="flex flex-col items-center justify-center text-center py-16">
-                      <div className="w-14 h-14 bg-slate-900 rounded-full flex items-center justify-center mb-4 border border-slate-800">
-                        <GitBranch className="w-6 h-6 text-indigo-400" />
+                    <div className="bg-emerald-950/15 border border-emerald-900/30 rounded-2xl p-8 text-center flex flex-col items-center gap-4 my-2 shadow-lg shadow-emerald-950/5">
+                      <div className="w-14 h-14 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center shadow-lg shadow-emerald-500/5">
+                        <CheckCircle2 className="w-8 h-8" />
                       </div>
-                      <h3 className="font-bold text-sm text-slate-200">No Optimized Workflows Available</h3>
-                      <p className="text-xs text-slate-500 max-w-sm mt-1 leading-relaxed">
-                        Please select or run a repository scan first to view and generate secure CI/CD YAML configurations.
-                      </p>
+                      <div>
+                        <h3 className="text-base font-bold text-emerald-400">CI/CD Workflows Fully Secure!</h3>
+                        <p className="text-xs text-slate-400 mt-1.5 max-w-lg mx-auto leading-relaxed">
+                          Your active GitHub Actions workflows in <code className="font-mono text-slate-300">.github/workflows/</code> are fully secure and optimized! They use secure 40-character commit SHAs and least-privilege permissions.
+                        </p>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1110,9 +1831,15 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
 
               {activeTab === 'ai-assistant' && (
                 <AIAssistantTab 
+                  scanId={activeScan?.id}
                   findingsContext={activeScan?.findings || []} 
                   repoName={activeScan?.repo_name}
+                  verificationContext={verificationData}
                 />
+              )}
+
+              {activeTab === 'ml-studio' && (
+                <MLStudio />
               )}
 
               {activeTab === 'dependencies' && (
@@ -1262,20 +1989,233 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
 
           {/* Null state when no active scan selected */}
           {!loading && !activeScan && (
-            <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-12 flex flex-col items-center justify-center text-center shadow-xl">
-              <div className="w-16 h-16 bg-slate-900 rounded-full flex items-center justify-center mb-4 border border-slate-800">
-                <Terminal className="w-8 h-8 text-indigo-400/80 animate-pulse" />
+            activeTab === 'ml-studio' ? (
+              <MLStudio />
+            ) : (
+              <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-12 flex flex-col items-center justify-center text-center shadow-xl">
+                <div className="w-16 h-16 bg-slate-900 rounded-full flex items-center justify-center mb-4 border border-slate-800">
+                  <Terminal className="w-8 h-8 text-indigo-400/80 animate-pulse" />
+                </div>
+                <h3 className="font-bold text-lg text-slate-200">Ready to Scan</h3>
+                <p className="text-xs text-slate-500 max-w-sm mt-2">
+                  Log into the dashboard, paste a public repository link or upload a directory zip package to initiate the agent security audit loop.
+                </p>
               </div>
-              <h3 className="font-bold text-lg text-slate-200">Ready to Scan</h3>
-              <p className="text-xs text-slate-500 max-w-sm mt-2">
-                Log into the dashboard, paste a public repository link or upload a directory zip package to initiate the agent security audit loop.
-              </p>
-            </div>
+            )
           )}
 
         </div>
       </div>
     </div>
+      {/* M4: Verification Modal */}
+      <VerificationModal
+        isOpen={isVerificationModalOpen}
+        onClose={() => setIsVerificationModalOpen(false)}
+        verificationData={verificationData}
+        onDownloadPatch={handleDownloadPatch}
+        scanId={activeScan?.id}
+        selectedFixIds={selectedFixIds}
+        onToggleSelectFix={handleToggleSelectFix}
+        onSelectAllFixes={handleSelectAllFixes}
+      />
+
+      {/* Module P2: Scan Comparison / Diff Modal */}
+      {isDiffModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
+          <div className="bg-[#0f172a] border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+            <div className="p-5 border-b border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <GitCompare className="w-5 h-5 text-indigo-400" />
+                <h3 className="text-base font-bold text-slate-100">Compare Scan Reports</h3>
+              </div>
+              <button
+                onClick={() => setIsDiffModalOpen(false)}
+                className="text-slate-400 hover:text-slate-200 p-1 rounded-lg focus:outline-none"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-semibold text-slate-300 block mb-1">Base Scan (Earlier)</label>
+                  <select
+                    value={diffBaseScanId}
+                    onChange={(e) => setDiffBaseScanId(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                  >
+                    {history.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        #{s.id} - Score: {s.score} ({new Date(s.created_at).toLocaleDateString()})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-300 block mb-1">Target Scan (Later)</label>
+                  <select
+                    value={diffTargetScanId}
+                    onChange={(e) => setDiffTargetScanId(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                  >
+                    {history.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        #{s.id} - Score: {s.score} ({new Date(s.created_at).toLocaleDateString()})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <button
+                onClick={handleFetchDiff}
+                disabled={diffLoading || !diffBaseScanId || !diffTargetScanId}
+                className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-bold text-slate-100 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {diffLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <GitCompare className="w-4 h-4" />}
+                Run Scan Comparison
+              </button>
+
+              {diffError && (
+                <div className="p-3 rounded-xl bg-red-950/40 border border-red-800 text-red-300 text-xs">
+                  {diffError}
+                </div>
+              )}
+
+              {diffResult && (
+                <div className="space-y-4 pt-2">
+                  <div className="grid grid-cols-3 gap-3 text-center">
+                    <div className="bg-slate-950/60 border border-slate-800 p-3 rounded-xl">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block">Score Progression</span>
+                      <span className="text-sm font-bold font-mono text-slate-200">
+                        {diffResult.score_comparison.base_score} → {diffResult.score_comparison.target_score}
+                      </span>
+                      <span className={`text-[10px] font-bold block ${diffResult.score_comparison.score_delta >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {diffResult.score_comparison.score_delta >= 0 ? '+' : ''}{diffResult.score_comparison.score_delta} pts
+                      </span>
+                    </div>
+
+                    <div className="bg-slate-950/60 border border-emerald-500/20 p-3 rounded-xl">
+                      <span className="text-[10px] font-bold uppercase text-emerald-400 block">Fixed Findings</span>
+                      <span className="text-xl font-bold font-mono text-emerald-400">
+                        {diffResult.summary.fixed_count}
+                      </span>
+                      <span className="text-[10px] text-emerald-400/80 block">Remediated</span>
+                    </div>
+
+                    <div className="bg-slate-950/60 border border-red-500/20 p-3 rounded-xl">
+                      <span className="text-[10px] font-bold uppercase text-red-400 block">New Findings</span>
+                      <span className="text-xl font-bold font-mono text-red-400">
+                        {diffResult.summary.new_count}
+                      </span>
+                      <span className="text-[10px] text-red-400/80 block">Introduced</span>
+                    </div>
+                  </div>
+
+                  {diffResult.fixed_findings?.length > 0 && (
+                    <div className="space-y-1.5">
+                      <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Fixed Findings ({diffResult.fixed_findings.length})</h4>
+                      <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
+                        {diffResult.fixed_findings.map((f, i) => (
+                          <div key={i} className="text-[11px] p-2 rounded-lg bg-emerald-950/20 border border-emerald-900/30 flex items-center justify-between text-slate-300">
+                            <span className="truncate pr-2">{f.file} - {f.rule_id || f.type}</span>
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 shrink-0">FIXED</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {diffResult.new_findings?.length > 0 && (
+                    <div className="space-y-1.5">
+                      <h4 className="text-xs font-bold text-red-400 uppercase tracking-wider">New Findings ({diffResult.new_findings.length})</h4>
+                      <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
+                        {diffResult.new_findings.map((f, i) => (
+                          <div key={i} className="text-[11px] p-2 rounded-lg bg-red-950/20 border border-red-900/30 flex items-center justify-between text-slate-300">
+                            <span className="truncate pr-2">{f.file} - {f.rule_id || f.type}</span>
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-500/20 text-red-300 shrink-0">NEW</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Module P2: False Positive / Accepted Risk Reason Modal */}
+      {ignoreModalFinding && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
+          <div className="bg-[#0f172a] border border-slate-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div className="p-5 border-b border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-amber-400" />
+                <h3 className="text-base font-bold text-slate-100">Document Accepted Risk</h3>
+              </div>
+              <button
+                onClick={() => setIgnoreModalFinding(null)}
+                className="text-slate-400 hover:text-slate-200 p-1 rounded-lg focus:outline-none"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitIgnore} className="p-6 space-y-4">
+              <div className="text-xs text-slate-400 space-y-1">
+                <p><strong>Rule:</strong> {ignoreModalFinding.rule_id || ignoreModalFinding.type}</p>
+                <p><strong>Target:</strong> {ignoreModalFinding.file} (Line {ignoreModalFinding.line ?? 1})</p>
+                <p className="text-slate-500 italic">Excluded findings are omitted from health deductions and can be reverted at any time.</p>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-300 block mb-1">Classification</label>
+                <select
+                  value={ignoreStatus}
+                  onChange={(e) => setIgnoreStatus(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="accepted_risk">Accepted Business / Operational Risk</option>
+                  <option value="false_positive">Confirmed Scanner False Positive</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-300 block mb-1">Audit Justification / Reason</label>
+                <textarea
+                  required
+                  rows={3}
+                  value={ignoreReason}
+                  onChange={(e) => setIgnoreReason(e.target.value)}
+                  placeholder="e.g. Internal utility script with no internet exposure; credential rotation scheduled in Q3."
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIgnoreModalFinding(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isIgnoreSubmitting}
+                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold text-slate-900 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  {isIgnoreSubmitting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : null}
+                  Confirm Exclude
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

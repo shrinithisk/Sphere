@@ -4,8 +4,24 @@ import json
 import shutil
 import tempfile
 
+SCANNERS_DIR = os.path.dirname(os.path.abspath(__file__))
+SPHERE_GITLEAKS_CONFIG = os.path.join(SCANNERS_DIR, "sphere_gitleaks.toml")
+SPHERE_EMPTY_IGNORE = os.path.join(SCANNERS_DIR, "sphere_empty.gitleaksignore")
+
+
+def _get_sphere_gitleaks_assets():
+    """
+    Returns paths to Sphere's authoritative packaged gitleaks assets.
+    Enforces [extend] useDefault = true and ensures scanned repositories cannot
+    bypass secret detection using their own .gitleaks.toml, .gitleaksignore,
+    or gitleaks:allow inline comments.
+    """
+    return SPHERE_GITLEAKS_CONFIG, SPHERE_EMPTY_IGNORE
+
+
 def is_gitleaks_available():
     return shutil.which("gitleaks") is not None
+
 
 def run_gitleaks(repo_path):
     findings = []
@@ -20,9 +36,20 @@ def run_gitleaks(repo_path):
     
     try:
         has_git = os.path.isdir(os.path.join(repo_path, ".git"))
+        config_path, ignore_path = _get_sphere_gitleaks_assets()
         
-        # Requirement A3: Run gitleaks with --redact to ensure raw secret values are never in report
-        cmd = ["gitleaks", "detect", "--source", repo_path, "--report-format", "json", "--report-path", report_path, "--redact"]
+        # Requirement 2: Pass explicit Sphere-controlled config (useDefault = true).
+        # Override and ignore scanned repo's own .gitleaks.toml and .gitleaksignore.
+        cmd = [
+            "gitleaks", "detect",
+            "--source", repo_path,
+            "--report-format", "json",
+            "--report-path", report_path,
+            "--config", config_path,
+            "--gitleaks-ignore-path", ignore_path,
+            "--ignore-gitleaks-allow",
+            "--redact",
+        ]
         if not has_git:
             cmd.append("--no-git")
             

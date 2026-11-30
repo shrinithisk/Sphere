@@ -38,16 +38,65 @@ def test_gemini_api_key_not_visible_to_child_processes():
 
 
 def test_scrubbed_env_npm_clean_isolation():
-    # Requirement B8: clean config that ignores repo's .npmrc
+    # Requirement: clean config that ignores repo's and user's .npmrc
+    # Created via mkdtemp with 0700 dir and 0600 file permissions (not shared fixed names)
     env = get_scrubbed_env()
-    assert env.get("npm_config_userconfig") == "/dev/null"
-    assert env.get("npm_config_globalconfig") == "/dev/null"
+    userconfig = env.get("npm_config_userconfig")
+    globalconfig = env.get("npm_config_globalconfig")
+    assert userconfig is not None and os.path.isfile(userconfig)
+    assert globalconfig is not None and os.path.isfile(globalconfig)
+    assert userconfig != globalconfig, "userconfig and globalconfig must be distinct empty files to prevent double-loading error in npm"
+    assert os.path.getsize(userconfig) == 0, "userconfig must point to an empty file"
+    assert os.path.getsize(globalconfig) == 0, "globalconfig must point to an empty file"
+
+    # Verify 0600 permissions on files
+    user_stat = os.stat(userconfig)
+    global_stat = os.stat(globalconfig)
+    assert (user_stat.st_mode & 0o777) == 0o600, f"Expected 0600 file permissions, got {oct(user_stat.st_mode)}"
+    assert (global_stat.st_mode & 0o777) == 0o600, f"Expected 0600 file permissions, got {oct(global_stat.st_mode)}"
+
+    # Verify enclosing directory was created via mkdtemp with 0700 permissions
+    parent_dir = os.path.dirname(userconfig)
+    assert "sphere_npm_iso_" in parent_dir
+    parent_stat = os.stat(parent_dir)
+    assert (parent_stat.st_mode & 0o777) == 0o700, f"Expected 0700 dir permissions, got {oct(parent_stat.st_mode)}"
+
     assert env.get("GIT_TERMINAL_PROMPT") == "0"
     assert env.get("CI") == "1"
 
     # Verify no sensitive keys present
     for key in SENSITIVE_ENV_KEYS:
         assert key not in env
+
+
+def test_empty_npmrc_recreated_if_either_file_missing():
+    # Requirement 4: re-create the empty config files if either file is missing,
+    # not only if the directory is missing.
+    from app.verifier.subprocess_runner import get_empty_npmrc_paths
+
+    user_path, global_path = get_empty_npmrc_paths()
+    assert os.path.isfile(user_path)
+    assert os.path.isfile(global_path)
+
+    # 1. Delete userconfig file specifically
+    os.remove(user_path)
+    assert not os.path.isfile(user_path)
+
+    # Calling get_empty_npmrc_paths must re-create user_path with 0600
+    new_user, new_global = get_empty_npmrc_paths()
+    assert os.path.isfile(new_user)
+    assert os.path.getsize(new_user) == 0
+    assert (os.stat(new_user).st_mode & 0o777) == 0o600
+
+    # 2. Delete globalconfig file specifically
+    os.remove(global_path)
+    assert not os.path.isfile(global_path)
+
+    # Calling get_empty_npmrc_paths must re-create global_path with 0600
+    new_user2, new_global2 = get_empty_npmrc_paths()
+    assert os.path.isfile(new_global2)
+    assert os.path.getsize(new_global2) == 0
+    assert (os.stat(new_global2).st_mode & 0o777) == 0o600
 
 
 def test_subprocess_timeout():

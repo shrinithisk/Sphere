@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Demo vulnerable repo intentional demo secret"
+condition = "AND"
+paths = ['''demo_vulnerable_repo/app\.py''']
+regexes = ['''^wJalrXUtnFEMI/K7MDENG/bPxRfiCY1234567890$''']
