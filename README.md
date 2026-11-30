@@ -562,25 +562,11 @@ Sphere is deployed with a FastAPI backend (Dockerfile on Render) and a React fro
 ---
 ## Author
 
-**K L Aadithya**
-B.Tech Computing and DataScience, Sai University, Chennai
-
-[![GitHub](https://img.shields.io/badge/GitHub-Aadithya--kl-181717?style=flat-square&logo=github)](https://github.com/Aadithya-kl)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-k--l--aadithya-0A66C2?style=flat-square&logo=linkedin)](https://www.linkedin.com/in/k-l-aadithya-62b018295)
-
----
-**Shrinithi**
-B.Tech Computing and DataScience, Sai University, Chennai
+**Shrinithi**  
+B.Tech Computing and DataScience, Sai University, Chennai  
 
 [![GitHub](https://img.shields.io/badge/GitHub-shrinithisk-181717?style=flat-square&logo=github)](https://github.com/shrinithisk)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Shrinithi-0A66C2?style=flat-square&logo=linkedin)](https://www.linkedin.com/in/shrinithi-saravanakumar-04112128a/)
-
----
-**Sankeerthana**
-B.Tech Computing and DataScience, Sai University, Chennai
-
-[![GitHub](https://img.shields.io/badge/GitHub-KoletiSankeerthana-181717?style=flat-square&logo=github)](https://github.com/KoletiSankeerthana)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Sankeerthana-0A66C2?style=flat-square&logo=linkedin)](https://www.linkedin.com/in/koleti-sankeerthana-a093612a4/)
 
 
 ---
