@@ -926,22 +926,22 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
           <div className="bg-gradient-to-b from-slate-900/60 to-[#0f172a] border border-slate-800/80 rounded-2xl p-5 shadow-xl relative overflow-hidden shadow-indigo-950/5">
             <div className="absolute top-0 right-0 w-16 h-16 bg-indigo-500/5 rounded-full blur-lg pointer-events-none" />
             
-            <h3 className="text-sm font-bold uppercase tracking-wider text-white mb-3.5 flex items-center gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200 mb-3 flex items-center gap-2">
               <Globe className="w-4 h-4 text-indigo-400 animate-pulse" />
               GitHub Auto-Fix
             </h3>
             
-            <p className="text-xs sm:text-sm text-slate-100 mb-4 leading-relaxed font-normal">
-              Provide a Personal Access Token (PAT) to commit patches. Fine-grained tokens require: click <strong className="text-white font-semibold">Edit</strong> ➔ <strong className="text-white font-semibold">Repository permissions</strong> ➔ enable <code className="px-1.5 py-0.5 bg-indigo-500/20 border border-indigo-500/30 text-indigo-200 text-xs rounded font-mono font-bold">Contents (Read/Write)</code> and <code className="px-1.5 py-0.5 bg-indigo-500/20 border border-indigo-500/30 text-indigo-200 text-xs rounded font-mono font-bold">Workflows (Read/Write)</code>.
+            <p className="text-[11px] text-slate-300 mb-3.5 leading-relaxed">
+              Provide a Personal Access Token (PAT) to commit patches. Fine-grained tokens require: click <strong className="text-white font-semibold">Edit</strong> ➔ <strong className="text-white font-semibold">Repository permissions</strong> ➔ enable <code className="px-1 py-0.5 bg-indigo-500/15 border border-indigo-500/25 text-indigo-200 text-[10px] rounded font-mono font-semibold">Contents (Read/Write)</code> and <code className="px-1 py-0.5 bg-indigo-500/15 border border-indigo-500/25 text-indigo-200 text-[10px] rounded font-mono font-semibold">Workflows (Read/Write)</code>.
             </p>
             
             <div className="space-y-3">
               <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                 <input
                   type="password"
                   placeholder="ghp_xxxxxxxxxxxx"
-                  className="w-full text-xs sm:text-sm text-white bg-slate-950/80 border border-slate-750 focus:border-indigo-500 rounded-xl pl-10 pr-4 py-2.5 focus:outline-none placeholder-slate-400 font-mono"
+                  className="w-full text-xs text-white bg-slate-950/80 border border-slate-750 focus:border-indigo-500 rounded-xl pl-10 pr-4 py-2 focus:outline-none placeholder-slate-500 font-mono"
                   value={githubToken}
                   onChange={(e) => setGithubToken(e.target.value)}
                 />
@@ -950,7 +950,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                 <button
                   type="button"
                   onClick={() => setGithubToken('')}
-                  className="w-full text-xs font-bold text-red-300 hover:text-red-200 bg-red-950/30 hover:bg-red-950/40 border border-red-900/40 hover:border-red-900/60 py-2 rounded-xl transition-all focus:outline-none cursor-pointer flex items-center justify-center gap-1.5 active:scale-98"
+                  className="w-full text-[11px] font-bold text-red-300 hover:text-red-200 bg-red-950/30 hover:bg-red-950/40 border border-red-900/40 hover:border-red-900/60 py-1.5 rounded-xl transition-all focus:outline-none cursor-pointer flex items-center justify-center gap-1.5 active:scale-98"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   Clear Access Token
@@ -961,20 +961,20 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
 
           {/* Scanner Host Status Dashboard */}
           <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-5 shadow-xl">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-white mb-4 flex items-center gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200 mb-3 flex items-center gap-2">
               <Terminal className="w-4 h-4 text-emerald-400" />
               Host CLI Tools Check
             </h3>
-            <div className="grid grid-cols-2 gap-2 text-xs sm:text-sm">
+            <div className="grid grid-cols-2 gap-2 text-xs">
               {Object.entries(scannerStatus).map(([scanner, active]) => (
-                <div key={scanner} className="bg-slate-950/60 p-2.5 border border-slate-750 rounded-xl flex items-center justify-between">
-                  <span className="font-bold capitalize text-white">{scanner}</span>
+                <div key={scanner} className="bg-slate-950/50 p-2 border border-slate-800 rounded-xl flex items-center justify-between">
+                  <span className="font-semibold capitalize text-slate-200 text-xs">{scanner}</span>
                   {active ? (
-                    <span className="flex items-center gap-1 text-xs font-bold text-emerald-300 bg-emerald-500/20 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
+                    <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/25">
                       Active
                     </span>
                   ) : (
-                    <span className="flex items-center gap-1 text-xs font-bold text-amber-300 bg-amber-500/20 px-2.5 py-0.5 rounded-full border border-amber-500/30">
+                    <span className="flex items-center gap-1 text-[10px] font-bold text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/25">
                       Missing
                     </span>
                   )}
@@ -986,7 +986,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
           {/* History Lists */}
           <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-5 shadow-xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-white">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
                 Audit Logs
               </h3>
               {history.length > 0 && (
