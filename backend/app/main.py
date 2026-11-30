@@ -264,19 +264,31 @@ app = FastAPI(title="Sphere API", version="1.0.0", lifespan=lifespan)
 
 # Task 5: Dynamic CORS configuration from ALLOWED_ORIGINS
 raw_origins = os.environ.get("ALLOWED_ORIGINS", "").strip()
+allowed_origins = [
+    "http://localhost:5173", "http://127.0.0.1:5173",
+    "http://localhost:5174", "http://127.0.0.1:5174",
+    "http://localhost:5175", "http://127.0.0.1:5175",
+    "http://localhost:3000", "http://127.0.0.1:3000",
+]
+regex_patterns = [r"^https://.*\.vercel\.app$"]
+
 if raw_origins:
-    allowed_origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
-else:
-    allowed_origins = [
-        "http://localhost:5173", "http://127.0.0.1:5173",
-        "http://localhost:5174", "http://127.0.0.1:5174",
-        "http://localhost:5175", "http://127.0.0.1:5175",
-        "http://localhost:3000", "http://127.0.0.1:3000",
-    ]
+    for o in raw_origins.split(","):
+        cleaned = o.strip()
+        if not cleaned:
+            continue
+        if "*" in cleaned:
+            escaped = re.escape(cleaned).replace(r"\*", ".*")
+            regex_patterns.append(f"^{escaped}$")
+        else:
+            allowed_origins.append(cleaned)
+
+combined_origin_regex = "|".join(f"(?:{p})" for p in regex_patterns) if regex_patterns else None
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
+    allow_origin_regex=combined_origin_regex,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
@@ -288,9 +300,13 @@ async def global_exception_handler(request: Request, exc: Exception):
     traceback.print_exc()
     origin = request.headers.get("origin")
     headers = {}
-    if origin and (origin in allowed_origins or "*" in allowed_origins):
-        headers["Access-Control-Allow-Origin"] = origin
-        headers["Access-Control-Allow-Credentials"] = "true"
+    if origin:
+        is_allowed = origin in allowed_origins or "*" in allowed_origins
+        if not is_allowed and combined_origin_regex and re.search(combined_origin_regex, origin):
+            is_allowed = True
+        if is_allowed:
+            headers["Access-Control-Allow-Origin"] = origin
+            headers["Access-Control-Allow-Credentials"] = "true"
     return JSONResponse(
         status_code=500,
         content={"detail": f"Internal server error: {str(exc)}"},
