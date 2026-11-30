@@ -744,97 +744,97 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
   ) || [];
 
   return (
-    <div className="min-h-screen bg-[#070b15] text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-[#0c1222] text-slate-100 flex flex-col">
       {/* Top Navbar */}
-      <header className="bg-[#0f172a]/80 backdrop-blur-md border-b border-slate-800 py-4 px-6 sticky top-0 z-40 flex items-center justify-between">
-        <div className="flex items-center gap-8">
+      <header className="bg-[#10182c] border-b border-slate-800/90 py-3 px-6 sticky top-0 z-40 flex items-center justify-between shadow-sm">
+        <div className="flex items-center gap-6">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-tr from-indigo-500 to-purple-500 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/25">
-              <Terminal className="w-6 h-6 text-white" />
+            <div className="w-9 h-9 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-sm">
+              <Terminal className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="font-bold text-lg leading-none">Sphere</h1>
+              <h1 className="font-bold text-base leading-none text-white tracking-tight">Sphere</h1>
               <p className="text-[10px] text-slate-400 mt-1">Logged in as {username}</p>
             </div>
           </div>
 
           {/* Navigation Tabs */}
-          <nav className="flex items-center gap-1 bg-slate-950/40 p-1 border border-slate-800/80 rounded-xl">
+          <nav className="flex items-center gap-1 bg-[#090e1a] p-1 border border-slate-800 rounded-xl">
             <button
               onClick={() => setActiveTab('dashboard')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 activeTab === 'dashboard'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                  : 'text-slate-200 hover:text-white font-semibold'
+                  ? 'bg-indigo-600 text-white shadow-sm font-bold'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
               }`}
             >
-              <Terminal className="w-4 h-4" />
+              <Terminal className="w-3.5 h-3.5" />
               Security Overview
             </button>
             <button
               onClick={() => setActiveTab('remediation')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 activeTab === 'remediation'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                  : 'text-slate-200 hover:text-white font-semibold'
+                  ? 'bg-indigo-600 text-white shadow-sm font-bold'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
               }`}
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-3.5 h-3.5" />
               Remediation Pipeline
             </button>
             <button
               onClick={() => setActiveTab('audit')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 activeTab === 'audit'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                  : 'text-slate-200 hover:text-white font-semibold'
+                  ? 'bg-indigo-600 text-white shadow-sm font-bold'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
               }`}
             >
-              <ShieldAlert className="w-4 h-4" />
+              <ShieldAlert className="w-3.5 h-3.5" />
               Vulnerability Audit
             </button>
             <button
               onClick={() => setActiveTab('workflows')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 activeTab === 'workflows'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                  : 'text-slate-200 hover:text-white font-semibold'
+                  ? 'bg-indigo-600 text-white shadow-sm font-bold'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
               }`}
             >
-              <GitBranch className="w-4 h-4" />
+              <GitBranch className="w-3.5 h-3.5" />
               Workflow Optimizer
             </button>
             <button
               onClick={() => setActiveTab('dependencies')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 activeTab === 'dependencies'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                  : 'text-slate-200 hover:text-white font-semibold'
+                  ? 'bg-indigo-600 text-white shadow-sm font-bold'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
               }`}
             >
-              <Layers className="w-4 h-4" />
+              <Layers className="w-3.5 h-3.5" />
               Dependency Audit
             </button>
             <button
               onClick={() => setActiveTab('ml-studio')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 activeTab === 'ml-studio'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                  : 'text-slate-200 hover:text-white font-semibold'
+                  ? 'bg-indigo-600 text-white shadow-sm font-bold'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
               }`}
             >
-              <Cpu className="w-4 h-4" />
+              <Cpu className="w-3.5 h-3.5" />
               ML Intelligence
             </button>
             <button
               onClick={() => setActiveTab('ai-assistant')}
-              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 activeTab === 'ai-assistant'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                  : 'text-slate-200 hover:text-white font-semibold'
+                  ? 'bg-indigo-600 text-white shadow-sm font-bold'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
               }`}
             >
-              <MessageSquare className="w-4 h-4" />
+              <MessageSquare className="w-3.5 h-3.5" />
               AI Security Assistant
             </button>
           </nav>
@@ -885,15 +885,15 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
         {/* Left Column: Repository Submission & Scanner Configs */}
         <div className="space-y-6 xl:col-span-1 no-print">
           {/* URL Scan Form */}
-          <div className="bg-[#0f172a] border border-slate-800/80 rounded-2xl p-5 shadow-xl">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-2">
+          <div className="bg-[#131d33] border border-slate-800 rounded-2xl p-5 shadow-sm">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-3.5 flex items-center gap-2">
               <Globe className="w-4 h-4 text-indigo-400" />
               Scan Repository URL
             </h3>
             <form onSubmit={handleUrlScan} className="space-y-3">
               <input
                 type="text"
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+                className="w-full bg-[#0a0f1d] border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
                 placeholder="https://github.com/user/repo"
                 value={repoUrl}
                 onChange={(e) => setRepoUrl(e.target.value)}
@@ -901,7 +901,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
               <button
                 type="submit"
                 disabled={loading || !repoUrl.trim()}
-                className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold text-xs py-2.5 rounded-xl shadow-lg shadow-indigo-600/10 flex items-center justify-center gap-2 active:scale-95 transition-all"
+                className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold text-xs py-2.5 rounded-xl shadow-sm flex items-center justify-center gap-2 active:scale-95 transition-all"
               >
                 Scan URL
               </button>
@@ -909,22 +909,22 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
           </div>
 
           {/* ZIP File Scan Form */}
-          <div className="bg-[#0f172a] border border-slate-800/80 rounded-2xl p-5 shadow-xl">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-2">
-              <UploadCloud className="w-4 h-4 text-purple-400" />
+          <div className="bg-[#131d33] border border-slate-800 rounded-2xl p-5 shadow-sm">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-3.5 flex items-center gap-2">
+              <UploadCloud className="w-4 h-4 text-blue-400" />
               Upload Code ZIP
             </h3>
             <form onSubmit={handleZipScan} className="space-y-3">
               <input
                 type="file"
                 accept=".zip"
-                className="w-full text-xs text-slate-400 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 file:mr-3 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[10px] file:font-semibold file:bg-slate-800 file:text-slate-200 file:hover:bg-slate-700"
+                className="w-full text-xs text-slate-300 bg-[#0a0f1d] border border-slate-700/80 rounded-xl px-3.5 py-2.5 file:mr-3 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[10px] file:font-semibold file:bg-slate-800 file:text-slate-200 file:hover:bg-slate-700"
                 onChange={(e) => setZipFile(e.target.files[0])}
               />
               <button
                 type="submit"
                 disabled={loading || !zipFile}
-                className="w-full bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-semibold text-xs py-2.5 rounded-xl shadow-lg shadow-purple-600/10 flex items-center justify-center gap-2 active:scale-95 transition-all"
+                className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold text-xs py-2.5 rounded-xl shadow-sm flex items-center justify-center gap-2 active:scale-95 transition-all"
               >
                 Scan ZIP Package
               </button>
@@ -932,11 +932,9 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
           </div>
 
           {/* GitHub Auto-Fix Integration Widget */}
-          <div className="bg-gradient-to-b from-slate-900/60 to-[#0f172a] border border-slate-800/80 rounded-2xl p-5 shadow-xl relative overflow-hidden shadow-indigo-950/5">
-            <div className="absolute top-0 right-0 w-16 h-16 bg-indigo-500/5 rounded-full blur-lg pointer-events-none" />
-            
+          <div className="bg-[#131d33] border border-slate-800 rounded-2xl p-5 shadow-sm">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200 mb-3 flex items-center gap-2">
-              <Globe className="w-4 h-4 text-indigo-400 animate-pulse" />
+              <Globe className="w-4 h-4 text-indigo-400" />
               GitHub Auto-Fix
             </h3>
             
@@ -950,7 +948,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                 <input
                   type="password"
                   placeholder="ghp_xxxxxxxxxxxx"
-                  className="w-full text-xs text-white bg-slate-950/80 border border-slate-750 focus:border-indigo-500 rounded-xl pl-10 pr-4 py-2 focus:outline-none placeholder-slate-500 font-mono"
+                  className="w-full text-xs text-white bg-[#0a0f1d] border border-slate-700/80 focus:border-indigo-500 rounded-xl pl-10 pr-4 py-2 focus:outline-none placeholder-slate-500 font-mono"
                   value={githubToken}
                   onChange={(e) => setGithubToken(e.target.value)}
                 />
@@ -969,14 +967,14 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
           </div>
 
           {/* Scanner Host Status Dashboard */}
-          <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-5 shadow-xl">
+          <div className="bg-[#131d33] border border-slate-800 rounded-2xl p-5 shadow-sm">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200 mb-3 flex items-center gap-2">
               <Terminal className="w-4 h-4 text-emerald-400" />
               Host CLI Tools Check
             </h3>
             <div className="grid grid-cols-2 gap-2 text-xs">
               {Object.entries(scannerStatus).map(([scanner, active]) => (
-                <div key={scanner} className="bg-slate-950/50 p-2 border border-slate-800 rounded-xl flex items-center justify-between">
+                <div key={scanner} className="bg-[#0a0f1d] p-2 border border-slate-800/80 rounded-xl flex items-center justify-between">
                   <span className="font-semibold capitalize text-slate-200 text-xs">{scanner}</span>
                   {active ? (
                     <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/25">
@@ -993,7 +991,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
           </div>
 
           {/* History Lists */}
-          <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-5 shadow-xl">
+          <div className="bg-[#131d33] border border-slate-800 rounded-2xl p-5 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
                 Audit Logs
@@ -1016,7 +1014,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                 {history.map((scan) => (
                   <div
                     key={scan.id}
-                    className="w-full bg-slate-950/60 hover:bg-slate-900 border border-slate-750 hover:border-slate-650 rounded-xl p-3 flex items-center justify-between transition-all group no-print"
+                    className="w-full bg-[#0a0f1d] hover:bg-[#10182c] border border-slate-800/80 hover:border-slate-700 rounded-xl p-3 flex items-center justify-between transition-all group no-print"
                   >
                     <button
                       onClick={() => fetchScanDetail(scan.id)}
@@ -1271,19 +1269,19 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
               {activeTab === 'dashboard' && (
                 <>
                   {/* Quick Jump to Remediation Pipeline */}
-                  <div className="bg-gradient-to-r from-indigo-950/40 via-purple-950/30 to-slate-900 border border-indigo-500/20 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+                  <div className="bg-[#131d33] border border-indigo-500/30 rounded-2xl p-4.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
                         <Sparkles className="w-5 h-5" />
                       </div>
                       <div>
-                        <h4 className="text-sm font-bold text-slate-100">6-Phase Automated Remediation Pipeline</h4>
-                        <p className="text-xs text-slate-400">Step-by-step fix orchestration, sandboxed verification, diff inspection, and draft PR publishing.</p>
+                        <h4 className="text-sm font-bold text-white">6-Phase Automated Remediation Pipeline</h4>
+                        <p className="text-xs text-slate-300 mt-0.5">Step-by-step fix orchestration, sandboxed verification, diff inspection, and draft PR publishing.</p>
                       </div>
                     </div>
                     <button
                       onClick={() => setActiveTab('remediation')}
-                      className="px-4 py-2 bg-indigo-650 hover:bg-indigo-600 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 shrink-0 cursor-pointer focus:outline-none"
+                      className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 shrink-0 cursor-pointer focus:outline-none"
                     >
                       Open Remediation Page <ChevronRight className="w-4 h-4" />
                     </button>
@@ -1292,47 +1290,47 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                   {/* Health Score Summary Row */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     {/* Repository score */}
-                    <div className="bg-slate-900/60 border border-slate-800 p-5 rounded-2xl flex items-center gap-4 shadow-lg">
+                    <div className="bg-[#131d33] border border-slate-800 p-5 rounded-2xl flex items-center gap-4 shadow-sm">
                       <div className="w-16 h-16 rounded-full border-4 border-indigo-500 flex items-center justify-center shrink-0">
-                        <span className="text-xl font-bold text-slate-100">{activeScan.health_scores?.repo_score ?? 100}</span>
+                        <span className="text-xl font-bold text-white">{activeScan.health_scores?.repo_score ?? 100}</span>
                       </div>
                       <div>
-                        <h3 className="font-bold text-slate-100">Repository Health</h3>
-                        <p className="text-xs text-slate-400 mt-1">Consolidated security risk grading</p>
+                        <h3 className="font-bold text-white">Repository Health</h3>
+                        <p className="text-xs text-slate-300 mt-1">Consolidated security risk grading</p>
                       </div>
                     </div>
 
                     {/* Pipeline Score */}
                     {activeScan.health_scores?.pipeline_score != null ? (
-                      <div className="bg-slate-900/60 border border-slate-800 p-5 rounded-2xl flex items-center gap-4 shadow-lg">
-                        <div className="w-16 h-16 rounded-full border-4 border-purple-500 flex items-center justify-center shrink-0">
-                          <span className="text-xl font-bold text-slate-100">{activeScan.health_scores.pipeline_score}</span>
+                      <div className="bg-[#131d33] border border-slate-800 p-5 rounded-2xl flex items-center gap-4 shadow-sm">
+                        <div className="w-16 h-16 rounded-full border-4 border-blue-400 flex items-center justify-center shrink-0">
+                          <span className="text-xl font-bold text-white">{activeScan.health_scores.pipeline_score}</span>
                         </div>
                         <div>
-                          <h3 className="font-bold text-slate-100">Pipeline Health</h3>
-                          <p className="text-xs text-slate-400 mt-1">CI/CD YAML configuration score</p>
+                          <h3 className="font-bold text-white">Pipeline Health</h3>
+                          <p className="text-xs text-slate-300 mt-1">CI/CD YAML configuration score</p>
                         </div>
                       </div>
                     ) : (
-                      <div className="bg-slate-900/60 border border-slate-800 p-5 rounded-2xl flex items-center gap-4 shadow-lg">
+                      <div className="bg-[#131d33] border border-slate-800 p-5 rounded-2xl flex items-center gap-4 shadow-sm">
                         <div className="w-16 h-16 rounded-full border-4 border-slate-800 flex items-center justify-center shrink-0">
-                          <span className="text-sm font-bold text-slate-500 font-mono">N/A</span>
+                          <span className="text-sm font-bold text-slate-400 font-mono">N/A</span>
                         </div>
                         <div>
-                          <h3 className="font-bold text-slate-100">Pipeline Health</h3>
-                          <p className="text-xs text-slate-400 mt-1">No CI/CD workflows detected</p>
+                          <h3 className="font-bold text-white">Pipeline Health</h3>
+                          <p className="text-xs text-slate-300 mt-1">No CI/CD workflows detected</p>
                         </div>
                       </div>
                     )}
 
                     {/* Total Alerts Count */}
-                    <div className="bg-slate-900/60 border border-slate-800 p-5 rounded-2xl flex items-center gap-4 shadow-lg">
-                      <div className="w-16 h-16 bg-red-500/10 border border-red-500/20 text-red-500 rounded-full flex items-center justify-center shrink-0">
+                    <div className="bg-[#131d33] border border-slate-800 p-5 rounded-2xl flex items-center gap-4 shadow-sm">
+                      <div className="w-16 h-16 bg-red-500/10 border border-red-500/20 text-red-400 rounded-full flex items-center justify-center shrink-0">
                         <ShieldAlert className="w-8 h-8" />
                       </div>
                       <div>
-                        <h3 className="font-bold text-slate-100">{activeScan.findings?.length ?? 0} Alerts</h3>
-                        <p className="text-xs text-slate-400 mt-1">Vulnerabilities detected across manifests</p>
+                        <h3 className="font-bold text-white">{activeScan.findings?.length ?? 0} Alerts</h3>
+                        <p className="text-xs text-slate-300 mt-1">Vulnerabilities detected across manifests</p>
                       </div>
                     </div>
                   </div>
@@ -1341,8 +1339,8 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
 
                   {/* Module P2: Scan History & Score-Over-Time Timeline */}
                   {history.length > 1 && (
-                    <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
-                      <div className="flex items-center justify-between border-b border-slate-850 pb-2">
+                    <div className="bg-[#131d33] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
+                      <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                         <div className="flex items-center gap-2">
                           <History className="w-4 h-4 text-indigo-400" />
                           <h4 className="text-sm font-bold text-slate-200">Repository Health Score Over Time</h4>
@@ -1358,12 +1356,12 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                             onClick={() => fetchScanDetail(s.id)}
                             className={`cursor-pointer px-3.5 py-2.5 rounded-xl border text-center transition-all min-w-[100px] flex-shrink-0 ${
                               s.id === activeScan.id
-                                ? 'bg-indigo-950/40 border-indigo-500/50 text-indigo-200 shadow-md'
-                                : 'bg-slate-950/40 border-slate-800 hover:border-slate-700 text-slate-400'
+                                ? 'bg-indigo-950/40 border-indigo-500/50 text-indigo-200 shadow-sm'
+                                : 'bg-[#0a0f1d] border-slate-800 hover:border-slate-700 text-slate-400'
                             }`}
                           >
-                            <span className="text-lg font-bold font-mono block text-slate-100">{s.score ?? 100}</span>
-                            <span className="text-[9px] text-slate-500 block truncate mt-0.5">
+                            <span className="text-lg font-bold font-mono block text-white">{s.score ?? 100}</span>
+                            <span className="text-[9px] text-slate-400 block truncate mt-0.5">
                               {new Date(s.created_at).toLocaleDateString()}
                             </span>
                           </div>
@@ -1374,25 +1372,22 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
 
                   {/* AI Explanation & Attack Scenario Section */}
                   {activeScan.health_scores?.repo_score === 100 ? (
-                    <div className="bg-emerald-950/15 border border-emerald-900/30 p-8 rounded-2xl text-center flex flex-col items-center gap-4 my-2 shadow-lg shadow-emerald-950/5">
-                      <div className="w-14 h-14 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center shadow-lg shadow-emerald-500/5 animate-pulse">
+                    <div className="bg-emerald-950/15 border border-emerald-900/30 p-8 rounded-2xl text-center flex flex-col items-center gap-4 my-2 shadow-sm">
+                      <div className="w-14 h-14 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center shadow-sm animate-pulse">
                         <CheckCircle2 className="w-8 h-8" />
                       </div>
                       <div>
                         <h3 className="text-base font-bold text-emerald-400">Repository Security Fully Hardened!</h3>
-                        <p className="text-xs text-slate-400 mt-1.5 max-w-lg mx-auto leading-relaxed">
+                        <p className="text-xs text-slate-300 mt-1.5 max-w-lg mx-auto leading-relaxed">
                           Great job! No package vulnerabilities, static code issues, or leaked secret credentials were found in your codebase. Your repository is in excellent condition!
                         </p>
                       </div>
                     </div>
                   ) : activeScan.risk_assessment ? (
-                    <div className="bg-gradient-to-br from-[#0f172a]/90 via-[#070b15]/95 to-[#0f172a]/95 border border-slate-800/80 p-6 rounded-2xl shadow-xl relative overflow-hidden">
-                      {/* Red glow highlight spot */}
-                      <div className="absolute top-0 right-0 w-36 h-36 bg-red-500/5 rounded-full blur-[80px] pointer-events-none" />
-                      
-                      <div className="flex justify-between items-center mb-5 pb-3.5 border-b border-slate-800/60">
-                        <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-200 flex items-center gap-2">
-                          <Flame className="w-4 h-4 text-red-500 animate-pulse" />
+                    <div className="bg-[#131d33] border border-slate-800 p-6 rounded-2xl shadow-sm">
+                      <div className="flex justify-between items-center mb-5 pb-3.5 border-b border-slate-800">
+                        <h3 className="text-sm font-semibold uppercase tracking-wider text-white flex items-center gap-2">
+                          <Flame className="w-4 h-4 text-red-500" />
                           AI Threat Scenario Analysis
                         </h3>
                         <span className="px-2 py-0.5 bg-red-500/10 border border-red-500/20 text-red-400 text-[9px] font-bold rounded font-mono uppercase tracking-wider">
@@ -1400,26 +1395,26 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                         </span>
                       </div>
                       
-                      <div className="text-[13px] leading-relaxed text-slate-300">
+                      <div className="text-[13px] leading-relaxed text-slate-200">
                         <MarkdownRenderer content={activeScan.risk_assessment.summary} />
                       </div>
                       
                       {activeScan.risk_assessment.threat_scenario && (
-                        <div className="mt-6 bg-slate-950/40 border border-red-500/10 hover:border-red-500/20 p-5 rounded-xl transition-all relative">
-                          <div className="absolute top-3 right-3 flex items-center gap-1.5 text-[8px] font-mono text-red-500/60 uppercase tracking-widest">
-                            <span className="w-1.5 h-1.5 bg-red-500 rounded-full animate-ping" />
+                        <div className="mt-6 bg-[#0a0f1d] border border-slate-800 p-5 rounded-xl transition-all relative">
+                          <div className="absolute top-3 right-3 flex items-center gap-1.5 text-[8px] font-mono text-red-400/80 uppercase tracking-widest">
+                            <span className="w-1.5 h-1.5 bg-red-400 rounded-full animate-ping" />
                             Attack Vector Simulation
                           </div>
                           
                           <h4 className="text-xs font-bold text-red-400 mb-3 flex items-center gap-1.5">
-                            <ShieldAlert className="w-4 h-4 text-red-500" />
+                            <ShieldAlert className="w-4 h-4 text-red-400" />
                             Attacker Exploitation Lifecycle
                           </h4>
                           
-                          <div className="pl-0.5 border-l border-slate-800/40 space-y-4">
+                          <div className="pl-0.5 border-l border-slate-800 space-y-4">
                             <MarkdownRenderer 
                               content={activeScan.risk_assessment.threat_scenario} 
-                              className="text-slate-400" 
+                              className="text-slate-300" 
                               badgeColor="red"
                             />
                           </div>
