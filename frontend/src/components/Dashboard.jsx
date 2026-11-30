@@ -538,6 +538,12 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
   const handleZipScan = async (e) => {
     e.preventDefault();
     if (!zipFile) return;
+
+    if (!zipFile.name.toLowerCase().endsWith('.zip')) {
+      setError("Please select a valid .zip archive (e.g., project.zip). Folders must be compressed into a ZIP before uploading.");
+      return;
+    }
+
     setLoading(true);
     setError('');
     setStatusMsg('Extracting ZIP package and executing local linters...');
@@ -562,16 +568,19 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
     try {
       await axios.post(`${API_BASE_URL}/api/scan/zip`, formData, {
         headers: {
-          ...headers,
-          'Content-Type': 'multipart/form-data'
+          ...headers
         }
       });
       setZipFile(null);
       e.target.reset();
       await fetchHistory(true);
     } catch (err) {
-      const errMsg = err.response?.data?.detail || err.response?.data?.message || err.response?.data || err.message || "Scanning ZIP failed. Ensure it is a valid directory structure.";
-      setError(typeof errMsg === 'object' ? JSON.stringify(errMsg) : String(errMsg));
+      const errMsg = err.response?.data?.detail || err.response?.data?.message || err.message || "Scanning ZIP failed. Ensure it is a valid directory structure.";
+      if (errMsg === 'Network Error') {
+        setError("Network Error: Could not connect to backend. If the service is waking up, please wait 10 seconds and try again.");
+      } else {
+        setError(typeof errMsg === 'object' ? JSON.stringify(errMsg) : String(errMsg));
+      }
     } finally {
       clearInterval(statusInterval);
       setLoading(false);
