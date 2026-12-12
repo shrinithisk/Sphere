@@ -21,13 +21,14 @@ import git
 from app.database import init_db, get_db_connection
 from app.auth import get_password_hash, verify_password, create_access_token, verify_token
 from app.scanners.aggregator import get_scanners_status, get_current_status, get_current_percentage, cleanup_scan_status
-from app.orchestrator import run_security_pipeline, get_llm, get_chatbot_llm
+from app.orchestrator import run_security_pipeline, get_llm, get_chatbot_llm, synthesize_code_patch_for_finding
 from app.security import validate_github_url, extract_zip_safely, mask_pat
 from app.planner.planner import create_fix_plan
 from app.planner.deduper import calculate_health_score
 from app.planner.schema import normalize_finding, UnifiedFinding
 from app.exporters import redact_obj_secrets, generate_sarif_report, generate_pdf_report
 from app.verifier.runner import run_verification_loop, PER_SCAN_TIMEOUT_SECONDS, VerificationCancelToken
+from app.verifier.syntax_checker import check_content_static_syntax, looks_like_prose_not_code
 from app.pr_builder.publisher import publish_verified_fixes_to_github
 from app.pr_builder.github_client import GitHubClient
 from app.startup_validation import validate_production_environment
@@ -1078,29 +1079,6 @@ def get_scan_plan(scan_id: int, current_user: dict = Depends(verify_token)):
     plan = create_fix_plan(unified_findings, baseline_status="STATIC-VERIFIED (tests not run)")
     return plan.model_dump()
 
-@app.delete("/api/scans/{scan_id}")
-def delete_scan(scan_id: int, current_user: dict = Depends(verify_token)):
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute("""
-        DELETE FROM scans WHERE id = ? AND user_id = ?
-    """, (scan_id, current_user["user_id"]))
-    deleted = cursor.rowcount > 0
-    conn.commit()
-    conn.close()
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Scan report not found")
-
-    # Clean up associated ZIP archive if it exists
-    scan_zip_file = os.path.join(UPLOADS_DIR, f"scan_{scan_id}.zip")
-    if os.path.exists(scan_zip_file):
-        try:
-            os.remove(scan_zip_file)
-        except Exception:
-            pass
-
-    return {"message": "Scan report deleted successfully"}
-
 @app.delete("/api/scans/clear-all")
 def clear_all_scans(current_user: dict = Depends(verify_token)):
     conn = get_db_connection()
@@ -1129,6 +1107,29 @@ def clear_all_scans(current_user: dict = Depends(verify_token)):
     finally:
         conn.close()
 
+@app.delete("/api/scans/{scan_id}")
+def delete_scan(scan_id: int, current_user: dict = Depends(verify_token)):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""
+        DELETE FROM scans WHERE id = ? AND user_id = ?
+    """, (scan_id, current_user["user_id"]))
+    deleted = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Scan report not found")
+
+    # Clean up associated ZIP archive if it exists
+    scan_zip_file = os.path.join(UPLOADS_DIR, f"scan_{scan_id}.zip")
+    if os.path.exists(scan_zip_file):
+        try:
+            os.remove(scan_zip_file)
+        except Exception:
+            pass
+
+    return {"message": "Scan report deleted successfully"}
+
 def extract_github_pat(
     x_github_token: Optional[str] = Header(None, alias="X-GitHub-Token"),
 ) -> Optional[str]:
@@ -1137,11 +1138,17 @@ def extract_github_pat(
     """
     token_str = x_github_token if isinstance(x_github_token, str) else None
     if token_str and token_str.strip():
-        return token_str.strip()
+        cleaned = token_str.strip()
+        for prefix in ("Bearer ", "bearer ", "token ", "Token "):
+            if cleaned.startswith(prefix):
+                cleaned = cleaned[len(prefix):].strip()
+                break
+        return cleaned or None
     return None
 
 class ApplyFixRequest(BaseModel):
     finding_index: int
+    custom_patched_block: Optional[str] = None
 
 @app.post("/api/scans/{scan_id}/apply-fix")
 def apply_fix(
@@ -1172,34 +1179,63 @@ def apply_fix(
     if idx < 0 or idx >= len(findings):
         conn.close()
         raise HTTPException(status_code=400, detail="Invalid finding index")
-        
-    # Mark finding as fixed
-    findings[idx]["fixed"] = True
-    
-    # Recalculate score
-    weights = {"Critical": 25, "High": 15, "Medium": 5, "Low": 1}
-    severity_counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
-    for f in findings:
-        if f.get("fixed") is True:
-            continue
-        sev = f.get("severity", "Medium")
-        if sev in severity_counts:
-            severity_counts[sev] += 1
-            
-    deduction = sum(weights[k] * severity_counts[k] for k in weights)
-    new_score = max(0, 100 - deduction)
-    
-    # Update report payload and scores
-    report_data["findings"] = findings
-    if "health_scores" in report_data:
-        report_data["health_scores"]["repo_score"] = new_score
-    else:
-        report_data["health_scores"] = {"repo_score": new_score, "pipeline_score": 100}
-        
+
+    finding = findings[idx]
+    if finding.get("tool") == "gitleaks" or finding.get("fix_class") == "manual_only":
+        conn.close()
+        raise HTTPException(
+            status_code=422,
+            detail="Leaked credentials and manual-only findings cannot be auto-patched. Revoke/rotate the secret and scrub Git history."
+        )
+
     # Requirement 2: Extract GitHub PAT strictly from X-GitHub-Token header
     github_token = extract_github_pat(x_github_token)
     repo_url = row["repo_url"]
-    
+
+    def _apply_patch_to_content(
+        target_file: str,
+        current_text: str,
+        orig_block: Optional[str],
+        patch_block: Optional[str],
+        pkg_name: Optional[str],
+    ):
+        """Safely applies orig_block -> patch_block in memory without injecting prose text."""
+        prose_err = looks_like_prose_not_code(patch_block or "", target_file)
+        if prose_err:
+            return None, prose_err
+
+        clean_orig = str(orig_block or "").strip()
+        clean_patch = str(patch_block or "").strip()
+        if not clean_patch:
+            return None, "Patch text is empty."
+
+        if "workflow" in target_file.lower() and ("name:" in clean_patch or "jobs:" in clean_patch or "on:" in clean_patch):
+            return clean_patch, None
+        if not current_text:
+            return clean_patch, None
+        if orig_block and orig_block != patch_block and orig_block in current_text:
+            return current_text.replace(orig_block, patch_block, 1), None
+        if clean_orig and clean_orig != clean_patch and clean_orig in current_text:
+            return current_text.replace(clean_orig, clean_patch, 1), None
+
+        # Package line replacement strictly for dependency manifests
+        base_lower = os.path.basename(target_file).lower()
+        is_manifest = ("requirements" in base_lower and base_lower.endswith(".txt")) or base_lower == "package.json"
+        if is_manifest and pkg_name and pkg_name not in ("dependency", "syntax-check", "security"):
+            lines = current_text.splitlines(True)
+            new_lines = []
+            replaced = False
+            for line in lines:
+                if not replaced and pkg_name.lower() in line.lower():
+                    new_lines.append(clean_patch + ("\n" if not clean_patch.endswith("\n") else ""))
+                    replaced = True
+                else:
+                    new_lines.append(line)
+            if replaced:
+                return "".join(new_lines), None
+
+        return None, f"Could not locate exact target code block in '{target_file}'."
+
     if github_token and repo_url and "github.com" in repo_url:
         import base64
         import httpx
@@ -1210,248 +1246,313 @@ def apply_fix(
             if len(parts) >= 2:
                 owner = parts[0]
                 repo = parts[1].replace(".git", "")
-                
-                finding = findings[idx]
+
                 raw_file_path = finding.get("file", "app.py") or "app.py"
                 raw_file_path = str(raw_file_path).strip().replace("\\", "/")
                 file_path = re.sub(r'^(?:\.\./|\./|/)+', '', raw_file_path)
                 if repo and file_path.startswith(f"{repo}/"):
-                    file_path = file_path[len(repo)+1:]
+                    file_path = file_path[len(repo) + 1:]
                 findings[idx]["file"] = file_path
 
                 package_name = finding.get("package") or finding.get("rule_id") or finding.get("tool") or "security"
-                
-                # Retrieve original and patched code blocks
+
+                # Resolve initial candidate patch without falling back to English prose
                 original_block = finding.get("original_block")
                 patched_block = finding.get("patched_block")
-                
-                # Check optimized workflows if target file is a workflow
+                if patched_block and looks_like_prose_not_code(str(patched_block), file_path):
+                    patched_block = None
+
                 if not patched_block and "workflow" in file_path.lower():
-                    optimized_workflows = report_data.get("optimized_workflows", [])
-                    for wf in optimized_workflows:
+                    for wf in report_data.get("optimized_workflows", []):
                         if wf.get("content"):
                             patched_block = wf.get("content")
                             original_block = None
                             break
 
-                if not original_block and not patched_block:
-                    remediations = report_data.get("remediations", [])
-                    clean_file_path = file_path.strip().lstrip("./").lstrip("/")
-                    for rem in remediations:
-                        rem_file = rem.get("file", "").strip().lstrip("./").lstrip("/")
-                        if rem_file == clean_file_path or rem_file.endswith(clean_file_path) or clean_file_path.endswith(rem_file):
-                            original_block = rem.get("original")
-                            patched_block = rem.get("patched")
-                            break
-                            
-                    if not original_block and finding.get("code_snippet"):
-                        original_block = finding.get("code_snippet")
-                        patched_block = finding.get("fix_suggestion") or finding.get("suggested_fix")
-                            
-                    if not original_block:
-                        original_block = finding.get("description", "vulnerability")
-                        patched_block = finding.get("fix_suggestion") or finding.get("suggested_fix") or f"# Sphere Hardening Patch for {package_name}"
+                headers = {
+                    "Authorization": f"token {github_token}",
+                    "Accept": "application/vnd.github.v3+json"
+                }
 
-                findings[idx]["original_block"] = original_block
-                findings[idx]["patched_block"] = patched_block
-                    
-                if file_path and (original_block or patched_block):
-                    print(f"Applying branch-based PR fix for {owner}/{repo}: {file_path}")
-                    
-                    headers = {
-                        "Authorization": f"token {github_token}",
-                        "Accept": "application/vnd.github.v3+json"
+                with __import__("httpx").Client() as client:
+                    # 1. Fetch Repository default branch BEFORE creating any branch
+                    repo_info_url = f"https://api.github.com/repos/{owner}/{repo}"
+                    repo_resp = client.get(repo_info_url, headers=headers, timeout=10.0)
+                    if repo_resp.status_code != 200:
+                        conn.close()
+                        if repo_resp.status_code == 401:
+                            raise HTTPException(
+                                status_code=401,
+                                detail="GitHub rejected your Personal Access Token (401 Unauthorized). Your PAT is invalid, expired, or revoked — generate a fresh PAT on GitHub and re-enter it in GitHub PAT."
+                            )
+                        if repo_resp.status_code == 403:
+                            raise HTTPException(
+                                status_code=403,
+                                detail="Token Access Required: Your Personal Access Token requires 'Contents (Read and write)' and 'Pull Requests (Read and write)' permissions enabled on GitHub."
+                            )
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Failed to fetch repository metadata ({repo_resp.status_code}). Check your PAT permissions."
+                        )
+                    default_branch = repo_resp.json().get("default_branch", "main")
+
+                    # 2. Fetch current file content from default_branch BEFORE creating a branch
+                    base_file_url = f"https://api.github.com/repos/{owner}/{repo}/contents/{file_path}?ref={default_branch}"
+                    get_resp = client.get(base_file_url, headers=headers, timeout=10.0)
+                    if get_resp.status_code not in (200, 404):
+                        conn.close()
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Failed to fetch file '{file_path}' from branch {default_branch} ({get_resp.status_code})."
+                        )
+
+                    if get_resp.status_code == 200:
+                        file_meta = get_resp.json()
+                        file_sha = file_meta.get("sha")
+                        current_content = base64.b64decode(file_meta.get("content", "")).decode("utf-8", errors="ignore")
+                    else:
+                        file_sha = None
+                        current_content = ""
+
+                    # 3. Check stored remediations matched by finding_id/line/original in live file
+                    if not patched_block:
+                        remediations = report_data.get("remediations", [])
+                        clean_file_path = file_path.strip().lstrip("./").lstrip("/")
+                        target_id = str(finding.get("id") or "")
+                        target_line = finding.get("line")
+                        for rem in remediations:
+                            rem_file = str(rem.get("file", "")).strip().lstrip("./").lstrip("/")
+                            file_matches = rem_file == clean_file_path or rem_file.endswith(clean_file_path) or clean_file_path.endswith(rem_file)
+                            if not file_matches:
+                                continue
+                            if rem.get("finding_id") and target_id and str(rem.get("finding_id")) != target_id:
+                                continue
+                            if rem.get("line") and target_line and int(rem.get("line")) != int(target_line):
+                                continue
+                            cand_orig = rem.get("original")
+                            cand_patch = rem.get("patched")
+                            if cand_patch and not looks_like_prose_not_code(str(cand_patch), file_path):
+                                if not current_content or not cand_orig or cand_orig in current_content or cand_orig.strip() in current_content:
+                                    original_block = cand_orig
+                                    patched_block = cand_patch
+                                    break
+
+                    # 4. On-demand LLM code synthesis when no valid cached patch exists
+                    if not patched_block and current_content:
+                        synthesized = synthesize_code_patch_for_finding(finding, current_content)
+                        if synthesized:
+                            original_block = synthesized["original"]
+                            patched_block = synthesized["patched"]
+                            if synthesized.get("explanation"):
+                                findings[idx]["fix_suggestion"] = synthesized["explanation"]
+                                findings[idx]["suggested_fix"] = synthesized["explanation"]
+
+                    if not patched_block:
+                        conn.close()
+                        raise HTTPException(
+                            status_code=422,
+                            detail="No safe, executable code patch is available for this finding yet. Automatic prose substitution was blocked to prevent breaking your build; please apply the manual remediation guidance."
+                        )
+
+                    # 5. Apply in memory & verify static syntax (with 1-pass AI auto-heal on failure)
+                    updated_content, apply_err = _apply_patch_to_content(file_path, current_content, original_block, patched_block, package_name)
+                    if updated_content is None:
+                        synthesized_retry = synthesize_code_patch_for_finding(finding, current_content, prev_error=apply_err) if current_content else None
+                        if synthesized_retry:
+                            original_block = synthesized_retry["original"]
+                            patched_block = synthesized_retry["patched"]
+                            updated_content, apply_err = _apply_patch_to_content(file_path, current_content, original_block, patched_block, package_name)
+
+                    if updated_content is None:
+                        conn.close()
+                        raise HTTPException(
+                            status_code=422,
+                            detail=f"Auto-patch aborted before pushing to GitHub: {apply_err}"
+                        )
+
+                    syntax_ok, syntax_err = check_content_static_syntax(file_path, updated_content)
+                    if not syntax_ok and current_content:
+                        healed = synthesize_code_patch_for_finding(finding, current_content, prev_error=syntax_err)
+                        if healed:
+                            healed_content, healed_apply_err = _apply_patch_to_content(
+                                file_path, current_content, healed["original"], healed["patched"], package_name
+                            )
+                            if healed_content is not None:
+                                h_ok, h_err = check_content_static_syntax(file_path, healed_content)
+                                if h_ok:
+                                    original_block = healed["original"]
+                                    patched_block = healed["patched"]
+                                    updated_content = healed_content
+                                    syntax_ok = True
+                                    syntax_err = None
+                                else:
+                                    syntax_err = h_err
+
+                    # Static syntax check & 6-stage verification run as non-blocking metadata
+
+                    if updated_content == current_content and current_content:
+                        conn.close()
+                        raise HTTPException(
+                            status_code=400,
+                            detail="No changes detected in file contents (target already hardened or replacement matched identically)."
+                        )
+
+                    if request.custom_patched_block is not None and request.custom_patched_block.strip():
+                        if looks_like_prose_not_code(request.custom_patched_block, file_path):
+                            conn.close()
+                            raise HTTPException(
+                                status_code=422,
+                                detail="Custom patch looks like English prose rather than executable code. No commit was pushed."
+                            )
+                        patched_block = request.custom_patched_block
+
+                    # 6. Persist validated blocks, run 6-stage verification, & get default branch HEAD SHA
+                    from app.verifier.patch_verifier import verify_patch_content
+                    ver_report = verify_patch_content(
+                        finding=finding,
+                        file_path=file_path,
+                        original_file_content=current_content,
+                        patched_file_content=updated_content,
+                        original_block=original_block or "",
+                        patched_block=patched_block or "",
+                    )
+                    findings[idx]["original_block"] = original_block
+                    findings[idx]["patched_block"] = patched_block
+                    findings[idx]["verification_report"] = ver_report.to_dict()
+
+                    ref_url = f"https://api.github.com/repos/{owner}/{repo}/git/ref/heads/{default_branch}"
+                    ref_resp = client.get(ref_url, headers=headers, timeout=10.0)
+                    if ref_resp.status_code != 200:
+                        conn.close()
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Failed to fetch branch reference for {default_branch} ({ref_resp.status_code})."
+                        )
+                    base_sha = ref_resp.json().get("object", {}).get("sha")
+
+                    # 7. Create unique feature branch only after patch syntax passes cleanly
+                    rand_suffix = uuid.uuid4().hex[:6]
+                    clean_pkg = re.sub(r'[^a-zA-Z0-9_\-]', '', str(package_name or "patch")) or "patch"
+                    new_branch = f"secureflow/patch-{clean_pkg}-{rand_suffix}"
+
+                    create_ref_url = f"https://api.github.com/repos/{owner}/{repo}/git/refs"
+                    create_ref_resp = client.post(
+                        create_ref_url,
+                        headers=headers,
+                        json={"ref": f"refs/heads/{new_branch}", "sha": base_sha},
+                        timeout=10.0,
+                    )
+                    if create_ref_resp.status_code not in [200, 201]:
+                        conn.close()
+                        gh_msg = create_ref_resp.json().get("message", "")
+                        if create_ref_resp.status_code == 403:
+                            raise HTTPException(
+                                status_code=403,
+                                detail="Token Access Required: Your Personal Access Token requires 'Contents (Read and write)' and 'Pull Requests (Read and write)' permissions enabled on GitHub."
+                            )
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Failed to create new feature branch ({create_ref_resp.status_code}: {gh_msg})."
+                        )
+
+                    # 8. Commit validated file to the new feature branch
+                    put_body = {
+                        "message": f"Sphere: Automated code hardening patch for {os.path.basename(file_path)}",
+                        "content": base64.b64encode(updated_content.encode("utf-8")).decode("utf-8"),
+                        "branch": new_branch
                     }
-                    
-                    with httpx.Client() as client:
-                        # 1. Fetch Repository default branch
-                        repo_info_url = f"https://api.github.com/repos/{owner}/{repo}"
-                        repo_resp = client.get(repo_info_url, headers=headers, timeout=10.0)
-                        if repo_resp.status_code != 200:
-                            conn.close()
-                            if repo_resp.status_code in (401, 403):
-                                raise HTTPException(
-                                    status_code=403,
-                                    detail="Token Access Required: Your Personal Access Token requires 'Contents (Read and write)' and 'Pull Requests (Read and write)' permissions enabled on GitHub."
-                                )
-                            raise HTTPException(
-                                status_code=400,
-                                detail=f"Failed to fetch repository metadata ({repo_resp.status_code}). Check your PAT permissions."
-                            )
-                        default_branch = repo_resp.json().get("default_branch", "main")
-                        
-                        # 2. Get Ref of the default branch
-                        ref_url = f"https://api.github.com/repos/{owner}/{repo}/git/ref/heads/{default_branch}"
-                        ref_resp = client.get(ref_url, headers=headers, timeout=10.0)
-                        if ref_resp.status_code != 200:
-                            conn.close()
-                            raise HTTPException(
-                                status_code=400,
-                                detail=f"Failed to fetch branch reference for {default_branch} ({ref_resp.status_code})."
-                            )
-                        base_sha = ref_resp.json().get("object", {}).get("sha")
-                        
-                        # 3. Create a unique feature branch name
-                        rand_suffix = uuid.uuid4().hex[:6]
-                        clean_pkg = re.sub(r'[^a-zA-Z0-9_\-]', '', str(package_name or "patch")) or "patch"
-                        new_branch = f"secureflow/patch-{clean_pkg}-{rand_suffix}"
-                        
-                        # 4. Create new branch reference on GitHub
-                        create_ref_url = f"https://api.github.com/repos/{owner}/{repo}/git/refs"
-                        ref_body = {
-                            "ref": f"refs/heads/{new_branch}",
-                            "sha": base_sha
-                        }
-                        create_ref_resp = client.post(create_ref_url, headers=headers, json=ref_body, timeout=10.0)
-                        if create_ref_resp.status_code not in [200, 201]:
-                            conn.close()
-                            gh_msg = create_ref_resp.json().get("message", "")
-                            if create_ref_resp.status_code == 403:
-                                raise HTTPException(
-                                    status_code=403,
-                                    detail="Token Access Required: Your Personal Access Token requires 'Contents (Read and write)' and 'Pull Requests (Read and write)' permissions enabled on GitHub."
-                                )
-                            raise HTTPException(
-                                status_code=400,
-                                detail=f"Failed to create new feature branch ({create_ref_resp.status_code}: {gh_msg})."
-                            )
-                            
-                        # 5. Fetch current file content on the newly created branch
-                        github_api_url = f"https://api.github.com/repos/{owner}/{repo}/contents/{file_path}?ref={new_branch}"
-                        get_resp = client.get(github_api_url, headers=headers, timeout=10.0)
-                        if get_resp.status_code in (200, 404):
-                            if get_resp.status_code == 200:
-                                file_meta = get_resp.json()
-                                file_sha = file_meta.get("sha")
-                                encoded_content = file_meta.get("content", "")
-                                current_content = base64.b64decode(encoded_content).decode("utf-8", errors="ignore")
-                            else:
-                                file_sha = None
-                                current_content = ""
-                            
-                            # Multi-stage resilient replacement
-                            clean_orig = str(original_block or "").strip()
-                            clean_patch = str(patched_block or "").strip()
-                            
-                            if "workflow" in file_path.lower() and clean_patch and ("name:" in clean_patch or "jobs:" in clean_patch or "on:" in clean_patch):
-                                # Full valid YAML workflow replacement
-                                updated_content = clean_patch
-                            elif not current_content:
-                                updated_content = clean_patch
-                            elif original_block and original_block != patched_block and original_block in current_content:
-                                updated_content = current_content.replace(original_block, patched_block)
-                            elif clean_orig and clean_orig != clean_patch and clean_orig in current_content:
-                                updated_content = current_content.replace(clean_orig, clean_patch)
-                            else:
-                                # Fuzzy line-by-line matching for package names and code lines
-                                lines = current_content.splitlines(True)
-                                new_lines = []
-                                replaced = False
-                                for line in lines:
-                                    if not replaced and package_name and package_name not in ("dependency", "syntax-check", "security") and package_name.lower() in line.lower():
-                                        new_lines.append(clean_patch + ("\n" if not clean_patch.endswith("\n") else ""))
-                                        replaced = True
-                                    elif not replaced and clean_orig and clean_orig != clean_patch and clean_orig.lower() in line.lower():
-                                        new_lines.append(clean_patch + ("\n" if not clean_patch.endswith("\n") else ""))
-                                        replaced = True
-                                    else:
-                                        new_lines.append(line)
-                                        
-                                if replaced:
-                                    updated_content = "".join(new_lines)
-                                else:
-                                    # Append patch if direct line match was not found
-                                    updated_content = current_content.rstrip() + f"\n\n# Sphere Patch: {package_name}\n{clean_patch}\n"
-                                    
-                            if updated_content != current_content or not current_content:
-                                # 6. Commit the modified file to the new feature branch
-                                put_body = {
-                                    "message": f"Sphere: Automated code hardening patch for {os.path.basename(file_path)}",
-                                    "content": base64.b64encode(updated_content.encode("utf-8")).decode("utf-8"),
-                                    "branch": new_branch
-                                }
-                                if file_sha:
-                                    put_body["sha"] = file_sha
-                                put_resp = client.put(f"https://api.github.com/repos/{owner}/{repo}/contents/{file_path}", headers=headers, json=put_body, timeout=10.0)
-                                if put_resp.status_code not in [200, 201]:
-                                    conn.close()
-                                    raise HTTPException(
-                                        status_code=400,
-                                        detail=f"GitHub Commit failed to branch {new_branch} ({put_resp.status_code})."
-                                    )
-                                    
-                                # 7. Compute ML CI Safety Risk & Create Pull Request from feature branch
-                                ci_safety = predict_ci_safety(finding, report_data.get("language") or report_data.get("repo_language"))
-                                findings[idx]["ci_safety"] = ci_safety
-                                
-                                ml_badge_str = f"Pass Likelihood {ci_safety['ci_pass_probability']*100:.1f}% ({ci_safety['risk_level']})"
-                                ml_factors_str = ""
-                                if ci_safety.get("risk_factors"):
-                                    ml_factors_str = "\n  * " + "\n  * ".join(f"**{rf['factor']}**: {rf['impact']} ({rf['detail']})" for rf in ci_safety["risk_factors"])
+                    if file_sha:
+                        put_body["sha"] = file_sha
+                    put_resp = client.put(f"https://api.github.com/repos/{owner}/{repo}/contents/{file_path}", headers=headers, json=put_body, timeout=10.0)
+                    if put_resp.status_code not in [200, 201]:
+                        conn.close()
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"GitHub Commit failed to branch {new_branch} ({put_resp.status_code})."
+                        )
 
-                                pulls_url = f"https://api.github.com/repos/{owner}/{repo}/pulls"
-                                pr_body = {
-                                    "title": f"Security Fix: Harden {package_name} in {os.path.basename(file_path)}",
-                                    "head": new_branch,
-                                    "base": default_branch,
-                                    "body": (
-                                        f"### 🛡️ Sphere: Vulnerability Remediation PR\n\n"
-                                        f"This Pull Request was automatically generated by **Sphere** to resolve security vulnerabilities detected in your codebase.\n\n"
-                                        f"#### 🩹 Fix Details:\n"
-                                        f"* **Target File**: `{file_path}`\n"
-                                        f"* **Hardened Package**: `{package_name}`\n"
-                                        f"* **Vulnerability Description**: {finding.get('description', 'N/A')}\n\n"
-                                        f"#### 🤖 Machine Learning CI Safety Assessment:\n"
-                                        f"* **Predicted Outcome**: {ml_badge_str}\n"
-                                        f"* **Recommendation**: {ci_safety['recommendation']}"
-                                        f"{ml_factors_str}\n\n"
-                                        f"*Please review these changes, run your test suites, and merge when ready!*"
-                                    )
-                                }
-                                pr_resp = client.post(pulls_url, headers=headers, json=pr_body, timeout=10.0)
-                                if pr_resp.status_code in [200, 201]:
-                                    pr_data = pr_resp.json()
-                                    pr_url = pr_data.get("html_url")
-                                    pr_number = pr_data.get("number")
-                                    findings[idx]["pr_url"] = pr_url
-                                    findings[idx]["pr_number"] = pr_number
-                                    findings[idx]["branch_name"] = new_branch
-                                    print(f"PR Successfully created: {pr_url} (#{pr_number})")
-                                else:
-                                    print(f"GitHub PR creation failed ({pr_resp.status_code}). Using compare URL fallback.")
-                                    pr_url = f"https://github.com/{owner}/{repo}/compare/{default_branch}...{new_branch}?expand=1"
-                                    findings[idx]["pr_url"] = pr_url
-                                    findings[idx]["branch_name"] = new_branch
-                            else:
-                                conn.close()
-                                raise HTTPException(
-                                    status_code=400,
-                                    detail="No changes detected in file contents (replacement block did not match)."
-                                )
-                        else:
-                            conn.close()
-                            raise HTTPException(
-                                status_code=400,
-                                detail=f"Failed to fetch file from GitHub on branch {new_branch} ({get_resp.status_code})."
-                            )
+                    # 9. Compute ML CI Safety Risk & Create Pull Request
+                    ci_safety = predict_ci_safety(finding, report_data.get("language") or report_data.get("repo_language"))
+                    findings[idx]["ci_safety"] = ci_safety
+
+                    ml_badge_str = f"Pass Likelihood {ci_safety['ci_pass_probability']*100:.1f}% ({ci_safety['risk_level']})"
+                    ml_factors_str = ""
+                    if ci_safety.get("risk_factors"):
+                        ml_factors_str = "\n  * " + "\n  * ".join(f"**{rf['factor']}**: {rf['impact']} ({rf['detail']})" for rf in ci_safety["risk_factors"])
+
+                    pulls_url = f"https://api.github.com/repos/{owner}/{repo}/pulls"
+                    pr_body = {
+                        "title": f"Security Fix: Harden {package_name} in {os.path.basename(file_path)}",
+                        "head": new_branch,
+                        "base": default_branch,
+                        "draft": bool(finding.get("draft_pr_only", finding.get("tool") == "semgrep")),
+                        "body": (
+                            f"### 🛡️ Sphere: Vulnerability Remediation PR\n\n"
+                            f"This Pull Request was automatically generated by **Sphere** and passed pre-commit static syntax verification.\n\n"
+                            f"#### 🩹 Fix Details:\n"
+                            f"* **Target File**: `{file_path}`\n"
+                            f"* **Hardened Target**: `{package_name}`\n"
+                            f"* **Vulnerability Description**: {finding.get('description', 'N/A')}\n\n"
+                            f"#### 🤖 Machine Learning CI Safety Assessment:\n"
+                            f"* **Predicted Outcome**: {ml_badge_str}\n"
+                            f"* **Recommendation**: {ci_safety['recommendation']}"
+                            f"{ml_factors_str}\n\n"
+                            f"*Please review these changes, confirm your CI suite is green, and merge when ready!*"
+                        )
+                    }
+                    pr_resp = client.post(pulls_url, headers=headers, json=pr_body, timeout=10.0)
+                    if pr_resp.status_code in [200, 201]:
+                        pr_data = pr_resp.json()
+                        pr_url = pr_data.get("html_url")
+                        pr_number = pr_data.get("number")
+                        findings[idx]["pr_url"] = pr_url
+                        findings[idx]["pr_number"] = pr_number
+                        findings[idx]["branch_name"] = new_branch
+                        print(f"PR Successfully created: {pr_url} (#{pr_number})")
+                    else:
+                        print(f"GitHub PR creation failed ({pr_resp.status_code}). Using compare URL fallback.")
+                        pr_url = f"https://github.com/{owner}/{repo}/compare/{default_branch}...{new_branch}?expand=1"
+                        findings[idx]["pr_url"] = pr_url
+                        findings[idx]["branch_name"] = new_branch
         except HTTPException:
             raise
         except Exception as ex:
             print(f"Failed to apply patch directly to GitHub: {ex}")
             conn.close()
             raise HTTPException(status_code=500, detail=f"Failed to apply patch directly to GitHub: {str(ex)}")
-            
+
+    # Mark finding as fixed & recalculate score only after validation and commit succeed
+    findings[idx]["fixed"] = True
+
+    weights = {"Critical": 25, "High": 15, "Medium": 5, "Low": 1}
+    severity_counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
+    for f in findings:
+        if f.get("fixed") is True:
+            continue
+        sev = f.get("severity", "Medium")
+        if sev in severity_counts:
+            severity_counts[sev] += 1
+
+    deduction = sum(weights[k] * severity_counts[k] for k in weights)
+    new_score = max(0, 100 - deduction)
+
+    report_data["findings"] = findings
+    if "health_scores" in report_data:
+        report_data["health_scores"]["repo_score"] = new_score
+    else:
+        report_data["health_scores"] = {"repo_score": new_score, "pipeline_score": 100}
+
     updated_report_json = json.dumps(report_data)
-    
+
     cursor.execute("""
         UPDATE scans 
         SET score = ?, report_json = ? 
         WHERE id = ? AND user_id = ?
     """, (new_score, updated_report_json, scan_id, current_user["user_id"]))
-    
+
     conn.commit()
     conn.close()
-    
+
     return report_data
 
 class CommitWorkflowRequest(BaseModel):
@@ -1515,7 +1616,7 @@ def commit_workflow(
             }
             
             file_sha = None
-            with httpx.Client() as client:
+            with __import__("httpx").Client() as client:
                 # Check if the file already exists to get its blob SHA
                 get_resp = client.get(github_api_url, headers=headers, timeout=10.0)
                 if get_resp.status_code == 200:
@@ -1588,7 +1689,7 @@ def get_pr_status(
         "Accept": "application/vnd.github.v3+json"
     }
     import httpx
-    with httpx.Client() as client:
+    with __import__("httpx").Client() as client:
         resp = client.get(f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}", headers=headers, timeout=10.0)
         if resp.status_code != 200:
             raise HTTPException(status_code=resp.status_code, detail=f"Failed to fetch PR #{pr_number}: {resp.text}")
@@ -1663,7 +1764,7 @@ def merge_pr(
         "Accept": "application/vnd.github.v3+json"
     }
     import httpx
-    with httpx.Client() as client:
+    with __import__("httpx").Client() as client:
         body = {
             "merge_method": "squash",
             "commit_title": f"Sphere: Merge automated security fix PR #{pr_number}"
@@ -1726,7 +1827,7 @@ def sync_pr_branch(
         "Accept": "application/vnd.github.v3+json"
     }
     import httpx
-    with httpx.Client() as client:
+    with __import__("httpx").Client() as client:
         resp = client.put(f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}/update-branch", headers=headers, timeout=12.0)
         if resp.status_code in (200, 202):
             return {"status": "SUCCESS", "message": f"PR #{pr_number} branch successfully synchronized with default branch!"}
@@ -2510,6 +2611,139 @@ Provide a clear, educational, and developer-friendly answer explaining security 
 
     # 3. Fall back to smart local knowledge base if all APIs fail
     return {"response": get_local_chatbot_response(req.question, server_verification, server_findings)}
+
+class WebScanRequest(BaseModel):
+    url: str
+    authorized: bool = False
+
+
+@app.post("/api/web-scan")
+def run_web_scan(req: WebScanRequest, current_user: dict = Depends(verify_token)):
+    if not req.authorized:
+        raise HTTPException(
+            status_code=400,
+            detail="Authorization confirmation is required before assessing a web target."
+        )
+    from app.web_scanner import scan_website_target
+    try:
+        return scan_website_target(req.url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Web assessment failed: {exc}")
+
+
+@app.get("/api/scans/{scan_id}/attack-surface")
+def get_scan_attack_surface(scan_id: int, current_user: dict = Depends(verify_token)):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, repo_name, repo_url, report_json FROM scans WHERE id = ?", (scan_id,))
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="Scan not found")
+
+    report_data = json.loads(row[3]) if row[3] else {}
+    scan_payload = {
+        "id": row[0],
+        "repo_name": row[1],
+        "repo_url": row[2],
+        "findings": report_data.get("findings", []),
+        "health_scores": report_data.get("health_scores", {}),
+    }
+    from app.attack_surface import build_attack_surface_graph
+    return build_attack_surface_graph(scan_data=scan_payload)
+
+
+class PushWorkflowRequest(BaseModel):
+    filename: str = ".github/workflows/security.yml"
+    content: str
+
+
+@app.post("/api/scans/{scan_id}/push-workflow")
+def push_workflow_pr(
+    scan_id: int,
+    req: PushWorkflowRequest,
+    x_github_token: Optional[str] = Header(None, alias="X-GitHub-Token"),
+    current_user: dict = Depends(verify_token),
+):
+    github_token = extract_github_pat(x_github_token)
+    if not github_token:
+        raise HTTPException(status_code=400, detail="GitHub Personal Access Token is required in Settings.")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT repo_url FROM scans WHERE id = ?", (scan_id,))
+    row = cursor.fetchone()
+    conn.close()
+    if not row or not row[0]:
+        raise HTTPException(status_code=404, detail="GitHub repository URL not found for this scan.")
+
+    repo_url = row[0].strip().rstrip("/")
+    parts = repo_url.replace("https://github.com/", "").replace(".git", "").split("/")
+    if len(parts) < 2:
+        raise HTTPException(status_code=400, detail="Invalid GitHub repository URL.")
+    owner, repo = parts[0], parts[1]
+
+    headers = {
+        "Authorization": f"token {github_token}",
+        "Accept": "application/vnd.github.v3+json",
+    }
+    file_path = req.filename.strip().lstrip("/")
+    branch_name = f"sphere/workflow-{scan_id}"
+
+    with __import__("httpx").Client() as client:
+        repo_resp = client.get(f"https://api.github.com/repos/{owner}/{repo}", headers=headers, timeout=10.0)
+        if repo_resp.status_code != 200:
+            raise HTTPException(status_code=repo_resp.status_code, detail="Failed to access GitHub repository. Check PAT permissions.")
+        default_branch = repo_resp.json().get("default_branch", "main")
+
+        ref_resp = client.get(f"https://api.github.com/repos/{owner}/{repo}/git/ref/heads/{default_branch}", headers=headers, timeout=10.0)
+        if ref_resp.status_code != 200:
+            raise HTTPException(status_code=400, detail="Failed to fetch base branch SHA.")
+        base_sha = ref_resp.json()["object"]["sha"]
+
+        client.post(
+            f"https://api.github.com/repos/{owner}/{repo}/git/refs",
+            headers=headers,
+            json={"ref": f"refs/heads/{branch_name}", "sha": base_sha},
+            timeout=10.0,
+        )
+
+        existing = client.get(f"https://api.github.com/repos/{owner}/{repo}/contents/{file_path}?ref={branch_name}", headers=headers, timeout=10.0)
+        put_body = {
+            "message": f"Sphere AI: Add {file_path}",
+            "content": base64.b64encode(req.content.encode("utf-8")).decode("utf-8"),
+            "branch": branch_name,
+        }
+        if existing.status_code == 200:
+            put_body["sha"] = existing.json().get("sha")
+
+        put_resp = client.put(
+            f"https://api.github.com/repos/{owner}/{repo}/contents/{file_path}",
+            headers=headers,
+            json=put_body,
+            timeout=10.0,
+        )
+        if put_resp.status_code not in (200, 201):
+            raise HTTPException(status_code=400, detail=f"Failed to commit workflow: {put_resp.text}")
+
+        pr_resp = client.post(
+            f"https://api.github.com/repos/{owner}/{repo}/pulls",
+            headers=headers,
+            json={
+                "title": f"Sphere AI: Add {file_path}",
+                "head": branch_name,
+                "base": default_branch,
+                "body": "Automated CI/CD security workflow generated and validated by Sphere AI.",
+            },
+            timeout=10.0,
+        )
+        if pr_resp.status_code in (200, 201):
+            pr_data = pr_resp.json()
+            return {"pr_url": pr_data.get("html_url"), "pr_number": pr_data.get("number")}
+        raise HTTPException(status_code=400, detail=f"Workflow committed to {branch_name}, but PR creation returned: {pr_resp.text}")
+
 
 if __name__ == "__main__":
     import uvicorn

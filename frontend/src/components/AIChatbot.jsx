@@ -59,7 +59,7 @@ export default function AIChatbot({ scanId }) {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="w-14 h-14 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-full flex items-center justify-center text-white shadow-xl shadow-indigo-600/30 hover:scale-105 transition-all focus:outline-none"
+          className="w-14 h-14 bg-[#14243A] hover:bg-[#233E5D] border border-[#527DA5]/40 rounded-full flex items-center justify-center text-white shadow-xl shadow-[#14243A]/30 hover:scale-105 transition-all focus:outline-none"
         >
           <MessageSquare className="w-6 h-6" />
         </button>
@@ -67,29 +67,29 @@ export default function AIChatbot({ scanId }) {
 
       {/* Chat Window */}
       {isOpen && (
-        <div className="w-96 h-[500px] bg-[#0f172a] border border-slate-800 rounded-2xl flex flex-col shadow-2xl shadow-black/50 overflow-hidden animate-in fade-in slide-in-from-bottom-8 duration-200">
+        <div className="w-96 h-[500px] bg-white border border-[#DCE7F3] rounded-2xl flex flex-col shadow-2xl shadow-[#14243A]/20 overflow-hidden animate-in fade-in slide-in-from-bottom-8 duration-200">
           
           {/* Header */}
-          <div className="bg-slate-900 border-b border-slate-800 p-4 flex items-center justify-between">
+          <div className="bg-[#14243A] border-b border-[#233E5D] p-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-indigo-500 rounded-lg flex items-center justify-center">
+              <div className="w-8 h-8 bg-[#527DA5] rounded-lg flex items-center justify-center">
                 <Bot className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h3 className="font-semibold text-sm text-slate-100">Sphere Assistant</h3>
-                <p className="text-[10px] text-green-400">Online & Ready</p>
+                <h3 className="font-semibold text-sm text-white">Sphere Assistant</h3>
+                <p className="text-[10px] text-emerald-400">Online &amp; Ready</p>
               </div>
             </div>
             <button
               onClick={() => setIsOpen(false)}
-              className="text-slate-500 hover:text-slate-300 transition-colors focus:outline-none"
+              className="text-[#DCE7F3]/70 hover:text-white transition-colors focus:outline-none"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Messages Area */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#F5F7FA]">
             {messages.map((msg, idx) => (
               <div
                 key={idx}
@@ -99,7 +99,7 @@ export default function AIChatbot({ scanId }) {
               >
                 <div
                   className={`w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 ${
-                    msg.sender === 'user' ? 'bg-purple-600' : 'bg-indigo-600'
+                    msg.sender === 'user' ? 'bg-[#527DA5]' : 'bg-[#14243A]'
                   }`}
                 >
                   {msg.sender === 'user' ? (
@@ -111,8 +111,8 @@ export default function AIChatbot({ scanId }) {
                 <div
                   className={`rounded-2xl p-3 text-xs leading-relaxed ${
                     msg.sender === 'user'
-                      ? 'bg-purple-600/10 border border-purple-800/40 text-purple-100'
-                      : 'bg-indigo-600/10 border border-indigo-800/40 text-indigo-105'
+                      ? 'bg-[#DCE7F3]/60 border border-[#527DA5]/35 text-[#14243A]'
+                      : 'bg-white border border-[#DCE7F3] text-[#14243A]'
                   }`}
                 >
                   {msg.sender === 'user' ? (
@@ -126,10 +126,10 @@ export default function AIChatbot({ scanId }) {
             
             {loading && (
               <div className="flex gap-2.5 max-w-[85%]">
-                <div className="w-7 h-7 rounded-full bg-indigo-600 flex items-center justify-center text-white shrink-0">
+                <div className="w-7 h-7 rounded-full bg-[#14243A] flex items-center justify-center text-white shrink-0">
                   <Bot className="w-4 h-4" />
                 </div>
-                <div className="bg-indigo-600/10 border border-indigo-800/40 rounded-2xl p-3 text-xs text-indigo-300">
+                <div className="bg-white border border-[#DCE7F3] rounded-2xl p-3 text-xs text-[#527DA5]">
                   Typing...
                 </div>
               </div>
@@ -139,10 +139,10 @@ export default function AIChatbot({ scanId }) {
           </div>
 
           {/* Input Form */}
-          <form onSubmit={handleSend} className="p-3 border-t border-slate-800 bg-slate-900/50 flex gap-2">
+          <form onSubmit={handleSend} className="p-3 border-t border-[#DCE7F3] bg-white flex gap-2">
             <input
               type="text"
-              className="flex-1 bg-slate-950 border border-slate-850 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+              className="flex-1 bg-[#F5F7FA] border border-[#DCE7F3] rounded-xl px-3 py-2 text-xs text-[#14243A] placeholder-[#233E5D]/45 focus:outline-none focus:border-[#527DA5] transition-colors"
               placeholder="Ask a question..."
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
@@ -150,7 +150,7 @@ export default function AIChatbot({ scanId }) {
             <button
               type="submit"
               disabled={loading}
-              className="bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl p-2 flex items-center justify-center shadow-lg shadow-indigo-600/20 active:scale-95 transition-all"
+              className="bg-[#527DA5] hover:bg-[#233E5D] text-white rounded-xl p-2 flex items-center justify-center shadow-sm active:scale-95 transition-all"
             >
               <Send className="w-4 h-4" />
             </button>

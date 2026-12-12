@@ -160,6 +160,120 @@ def check_requirements_syntax(file_path: str) -> Tuple[bool, Optional[str]]:
         return False, f"Error validating requirements.txt: {str(e)}"
 
 
+def looks_like_prose_not_code(patch_text: str, file_path: str = "") -> Optional[str]:
+    """
+    Detects plain-English remediation advice that was accidentally supplied in place
+    of executable source code. Returns an error reason string if prose is detected, else None.
+    """
+    if not patch_text or not isinstance(patch_text, str):
+        return "Patch text is empty."
+
+    cleaned = patch_text.strip()
+    if not cleaned:
+        return "Patch text is empty."
+
+    prose_prefixes = (
+        "review security policy",
+        "remediate sast flaw",
+        "manual review required",
+        "manual rotation required",
+        "no automatic safe version fix",
+        "vulnerability advisory for",
+        "check hadolint rule",
+        "check github actions",
+        "harden github actions workflow",
+        "upgrade '",
+        "update package ",
+        "consider using ",
+        "avoid using ",
+        "ensure that ",
+        "replace with ",
+    )
+    lower = cleaned.lower()
+    for prefix in prose_prefixes:
+        if lower.startswith(prefix):
+            return f"Patch text is natural-language guidance rather than executable code ('{cleaned[:60]}')."
+
+    return None
+
+
+def check_content_static_syntax(file_path: str, content: str) -> Tuple[bool, Optional[str]]:
+    """
+    In-memory dispatcher for static syntax and compile validation on proposed file contents
+    before committing or pushing changes to GitHub. Returns (is_valid, error_message).
+    """
+    prose_err = looks_like_prose_not_code(content, file_path)
+    if prose_err:
+        return False, prose_err
+
+    import tempfile
+
+    lower = (file_path or "").lower()
+    base = os.path.basename(lower)
+
+    if lower.endswith(".py"):
+        try:
+            ast.parse(content, filename=file_path)
+            return True, None
+        except SyntaxError as se:
+            return False, f"Python SyntaxError at line {se.lineno}: {se.msg} (text: {se.text})"
+        except Exception as e:
+            return False, f"Python code validation error: {str(e)}"
+
+    if lower.endswith(".json"):
+        try:
+            json.loads(content)
+            return True, None
+        except Exception as e:
+            return False, f"JSON parse error: {str(e)}"
+
+    if lower.endswith((".yml", ".yaml")):
+        try:
+            import yaml
+            parsed = yaml.safe_load(content)
+            if parsed is None:
+                return False, "YAML file parsed as empty."
+            return True, None
+        except Exception as e:
+            return False, f"YAML parse error: {str(e)}"
+
+    if lower.endswith((".js", ".mjs", ".cjs")) and shutil.which("node"):
+        tmp_path = None
+        try:
+            fd, tmp_path = tempfile.mkstemp(suffix=".js")
+            with os.fdopen(fd, "w", encoding="utf-8") as tmp_f:
+                tmp_f.write(content)
+            code, stdout, stderr = safe_subprocess_run(["node", "--check", tmp_path], timeout=10)
+            if code != 0:
+                return False, f"JavaScript SyntaxError: {(stderr or stdout).strip()}"
+            return True, None
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+
+    if "dockerfile" in base:
+        lines = content.splitlines()
+        if not any(line.strip().upper().startswith("FROM ") for line in lines):
+            return False, "Dockerfile missing mandatory 'FROM' instruction."
+        return True, None
+
+    if "requirements" in base and base.endswith(".txt"):
+        for idx, line in enumerate(content.splitlines(), 1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if any(c in stripped for c in [";", "&", "|", "`", "$"]):
+                return False, f"Invalid requirement syntax on line {idx}: forbidden shell characters in '{stripped}'"
+            if not re.match(r'^[a-zA-Z0-9_\-\.\[\]]+(\s*(?:==|>=|<=|>|<|~=|!=)\s*[0-9a-zA-Z\.\-\*\+]+)?.*$', stripped):
+                return False, f"Invalid requirement format on line {idx}: '{stripped}'"
+        return True, None
+
+    return True, None
+
+
 def check_file_static_syntax(file_path: str, repo_path: str) -> Tuple[bool, Optional[str]]:
     """
     Dispatcher for static syntax and compile validation.

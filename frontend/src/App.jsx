@@ -34,7 +34,7 @@ function App() {
   };
 
   return (
-    <div className={`min-h-screen ${theme === 'light' ? 'light-theme bg-[#f8fafc]' : 'bg-[#070b15]'}`}>
+    <div className={`min-h-screen ${view === 'login' ? (theme === 'light' ? 'light-theme bg-[#F5F7FA]' : 'bg-[#14243A]') : 'bg-[#F5F7FA] text-[#14243A]'}`}>
       {view === 'login' && (
         <Login 
           onLoginSuccess={handleLoginSuccess} 

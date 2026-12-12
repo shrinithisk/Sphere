@@ -232,13 +232,42 @@ async def assess_risk_node(state: PipelineState) -> Dict[str, Any]:
     repo_score = max(0, 100 - deduction)
     
     if not llm:
-        # Mock Assessment
+        sev_counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
+        tools_seen = []
+        files_seen = []
+        for f in findings:
+            sev = f.get("severity", "Low")
+            sev_counts[sev] = sev_counts.get(sev, 0) + 1
+            t = str(f.get("tool") or "").upper()
+            if t and t not in tools_seen:
+                tools_seen.append(t)
+            fp = str(f.get("file") or "")
+            if fp and fp not in files_seen:
+                files_seen.append(fp)
+
+        total = len(findings)
+        summary_bullets = (
+            f"• **Attack Surface Overview**: Detected **{total} security findings** "
+            f"({sev_counts['Critical']} Critical, {sev_counts['High']} High, {sev_counts['Medium']} Medium, {sev_counts['Low']} Low) "
+            f"across {', '.join(tools_seen) if tools_seen else 'static analyzers'}.\n"
+            f"• **Primary Exposure Targets**: Highest concentration of risk resides in "
+            f"{', '.join(f'`{p}`' for p in files_seen[:4]) if files_seen else 'application source & CI/CD files'}.\n"
+            "• **Initial Access & Exploitation**: Attackers can probe exposed endpoints, injection sinks, or outdated transitive dependencies to gain initial foothold.\n"
+            "• **Privilege Escalation & Lateral Movement**: Misconfigured containers, unpinned GitHub Actions, or hardcoded credentials can be chained to compromise build runners and production secrets.\n"
+            "• **Recommended Immediate Action**: Prioritize Critical/High findings first, apply verified deterministic patches where available, and rotate any exposed tokens."
+        )
+        threat_bullets = (
+            "1. **Reconnaissance**: Automated scanners identify vulnerable dependencies, unpinned CI actions, or exposed endpoints in the repository.\n"
+            "2. **Initial Compromise**: An attacker exploits high-severity code/dependency flaws (e.g., injection, prototype/package CVEs, or permissive bindings) to execute unauthorized actions.\n"
+            "3. **Persistence & Escalation**: Weak container or workflow permissions allow privilege escalation inside the runtime or CI/CD runner.\n"
+            "4. **Impact**: Potential data exfiltration, supply-chain tampering via CI/CD, or service disruption unless remediated."
+        )
         return {
             "health_scores": {"repo_score": repo_score, "pipeline_score": 80},
             "risk_assessment": {
-                "summary": "Mock risk assessment summary.",
+                "summary": summary_bullets,
                 "prioritized_vulns": findings[:3],
-                "threat_scenario": "Insecure Docker runtime permission escalation or workflow token theft."
+                "threat_scenario": threat_bullets,
             }
         }
         
@@ -489,59 +518,282 @@ jobs:
                 "health_scores": {**health_scores, "pipeline_score": None}
             }
 
+def _extract_json_payload(content: str, expect_list: bool = True) -> Any:
+    """Extracts a JSON list or dict from raw LLM output, stripping markdown fences if present."""
+    if not content:
+        return [] if expect_list else {}
+    cleaned = content.strip()
+    fence_match = re.search(r'```(?:json)?\s*([\s\S]*?)\s*```', cleaned, re.IGNORECASE)
+    if fence_match:
+        cleaned = fence_match.group(1).strip()
+    try:
+        return json.loads(cleaned)
+    except Exception:
+        start_char, end_char = ("[", "]") if expect_list else ("{", "}")
+        s_idx = cleaned.find(start_char)
+        e_idx = cleaned.rfind(end_char)
+        if s_idx != -1 and e_idx > s_idx:
+            return json.loads(cleaned[s_idx:e_idx + 1])
+        raise
+
+
+def _extract_line_context(full_text: str, line_num: int, radius: int = 15) -> str:
+    """Extracts sanitized lines around target line_num for accurate code patching."""
+    if not full_text:
+        return ""
+    lines = full_text.splitlines()
+    idx = max(0, (int(line_num or 1) - 1))
+    start = max(0, idx - radius)
+    end = min(len(lines), idx + radius + 1)
+    snippet = "\n".join(f"{i + 1}: {lines[i]}" for i in range(start, end))
+    return sanitize_text_for_llm(snippet)
+
+
+def _apply_exact_block_patch(full_content: str, original: str, patched: str) -> Optional[str]:
+    """Applies original -> patched replacement in full_content, handling whitespace variants cleanly."""
+    if not full_content or not original or not patched or original == patched:
+        return None
+    if original in full_content:
+        return full_content.replace(original, patched, 1)
+    stripped_orig = original.strip()
+    if stripped_orig and stripped_orig in full_content:
+        return full_content.replace(stripped_orig, patched.strip("\n"), 1)
+    return None
+
+
+def synthesize_code_patch_for_finding(
+    finding: Dict[str, Any],
+    file_content: str,
+    prev_error: Optional[str] = None,
+) -> Optional[Dict[str, str]]:
+    """
+    Synchronously asks the configured LLM to synthesize a syntactically valid drop-in
+    security patch for a single finding using full surrounding file context.
+    Returns {"original": ..., "patched": ..., "explanation": ...} or None if invalid.
+    """
+    from app.verifier.syntax_checker import check_content_static_syntax, looks_like_prose_not_code
+    from app.deterministic_patcher import deterministic_patch_for_finding
+
+    if not file_content:
+        return None
+
+    if not prev_error:
+        det_patch = deterministic_patch_for_finding(finding, file_content)
+        if det_patch:
+            return det_patch
+
+    llm = get_llm()
+    if not llm:
+        return None
+
+    file_path = finding.get("file", "")
+    line_num = finding.get("line", 1)
+    rule_id = finding.get("rule_id") or finding.get("id") or "security-finding"
+    description = sanitize_text_for_llm(str(finding.get("description") or ""))
+    context_block = _extract_line_context(file_content, line_num, radius=18)
+
+    error_feedback = ""
+    if prev_error:
+        error_feedback = f"\nPREVIOUS ATTEMPT FAILED STATIC VALIDATION WITH:\n{prev_error}\nFix that error cleanly."
+
+    prompt = f"""
+You are a senior application security engineer patching a single vulnerability in `{file_path}` at line {line_num}.
+Rule: {rule_id}
+Description: {description}
+{error_feedback}
+
+Numbered source context around line {line_num}:
+```
+{context_block}
+```
+
+Output ONLY a single valid JSON object with EXACT keys:
+- "original": The exact verbatim line(s) from the source file (WITHOUT line-number prefixes) that must be replaced. Include neighboring lines if fixing the flaw requires updating a paired call (e.g., query construction + cursor.execute).
+- "patched": Valid drop-in replacement code in the exact language of `{file_path}`, preserving original indentation. NEVER put plain-English prose or explanations in "patched". If you cannot write valid compiling code, set "patched" to null.
+- "explanation": Concise technical summary of the fix.
+
+Return ONLY valid JSON.
+"""
+    try:
+        resp = llm.invoke(prompt)
+        data = _extract_json_payload(getattr(resp, "content", "") or "", expect_list=False)
+        if not isinstance(data, dict):
+            return None
+        orig = data.get("original")
+        patched = data.get("patched")
+        explanation = data.get("explanation") or ""
+        if not orig or not patched or not isinstance(orig, str) or not isinstance(patched, str):
+            return None
+        if "[REDACTED]" in patched or looks_like_prose_not_code(patched, file_path):
+            return None
+        candidate_content = _apply_exact_block_patch(file_content, orig, patched)
+        if not candidate_content:
+            return None
+        ok, err = check_content_static_syntax(file_path, candidate_content)
+        if not ok:
+            print(f"Synthesized patch failed static syntax check for {file_path}: {err}")
+            return None
+        return {"original": orig, "patched": patched, "explanation": explanation}
+    except Exception as e:
+        print(f"On-demand patch synthesis error for {file_path}: {e}")
+        return None
+
+
 # Node 4: AI Remediation & Patching
 async def generate_remediations_node(state: PipelineState) -> Dict[str, Any]:
+    from app.verifier.syntax_checker import check_content_static_syntax, looks_like_prose_not_code
+    from app.deterministic_patcher import deterministic_patch_for_finding
+
     session_id = state.get("session_id")
-    set_current_status("Gemini AI: Synthesizing automated codebase code patches and fix details...", 90, session_id)
+    repo_path = state.get("repo_path", "")
+    set_current_status("Synthesizing automated codebase code patches and fix details...", 90, session_id)
     findings = state["findings"]
     llm = get_llm()
-    
-    if not llm:
-        # Mock Remediations
-        return {
-            "remediations": [{
-                "file": "Dockerfile",
-                "original": "FROM node:latest",
-                "patched": "FROM node:20-alpine\nUSER node",
-                "explanation": "Pin the Docker image to a stable version and run as a non-root user."
-            }]
-        }
-        
-    clean_findings = sanitize_findings_for_llm(findings)
-    prompt = f"""
-    You are an AI DevSecOps Remediation Agent. For the following findings:
-    {json.dumps(clean_findings, indent=2)}
-    
-    Generate specific patch recommendations. For each fixable issue, output:
-    1. "file": File path needing correction.
-    2. "original": The insecure block.
-    3. "patched": The replacement/corrected block.
-    4. "explanation": Why this change is secure.
-    
-    VERIFIED GITHUB ACTION COMMIT SHA LOOKUP TABLE:
-    If you need to pin any of the following standard GitHub Actions to a 40-character commit SHA, you MUST use these exact verified SHAs. Never make up or guess any other SHA:
-    - actions/checkout@v4 ➔ actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
-    - actions/setup-python@v5 ➔ actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
-    - actions/setup-node@v4 ➔ actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-    - actions/cache@v4 ➔ actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
-    - zricethezav/gitleaks-action@v2 or gitleaks/gitleaks-action@v2 ➔ gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7
-    - semgrep/semgrep-action@v1 or returntocorp/semgrep-action@v1 ➔ semgrep/semgrep-action@713efdd345f3035192eaa63f56867b88e63e4e5d
 
-    CRITICAL SAFETY RULES:
-    1. Never hallucinate or invent a 40-character commit SHA for any action not listed in the table above. If you do not have the verified SHA for an action, do not replace it with a SHA; keep the version tag (e.g. @v2 or @v4) or use a precise minor release tag (e.g. @v4.1.2) instead.
-    2. Never hallucinate digest hashes for Docker images. Pin to a stable tag (e.g. node:20-alpine or python:3.11-slim) instead.
-    3. Ensure that you suggest ONLY correct, minimal, and fully functioning patches. Review the code syntax carefully to avoid breaking the file layout.
-    
-    Return a JSON list of these recommendations. Return ONLY valid JSON.
-    """
-    
+    # Build context-enriched list for findings that lack machine-ready code patches (SAST, Docker, CI)
+    repo_root_real = os.path.realpath(repo_path) if repo_path else ""
+    file_cache: Dict[str, str] = {}
+    deterministic_remediations: List[Dict[str, Any]] = []
+    candidates = []
+    for f in findings:
+        if f.get("tool") == "gitleaks" or f.get("fix_class") == "manual_only":
+            continue
+        if f.get("patched_block") and not looks_like_prose_not_code(str(f.get("patched_block")), f.get("file", "")):
+            continue
+        rel_file = str(f.get("file") or "").strip().lstrip("./").lstrip("/")
+        context_snippet = ""
+        if rel_file and repo_root_real:
+            target = os.path.realpath(os.path.join(repo_root_real, rel_file))
+            if target.startswith(repo_root_real + os.sep) and os.path.isfile(target):
+                if rel_file not in file_cache:
+                    try:
+                        with open(target, "r", encoding="utf-8", errors="ignore") as fp:
+                            file_cache[rel_file] = fp.read()
+                    except Exception:
+                        file_cache[rel_file] = ""
+                if file_cache[rel_file]:
+                    det_patch = deterministic_patch_for_finding(f, file_cache[rel_file])
+                    if det_patch:
+                        f["original_block"] = det_patch["original"]
+                        f["patched_block"] = det_patch["patched"]
+                        f["fix_suggestion"] = det_patch.get("explanation") or f.get("fix_suggestion")
+                        f["remediation_strategy"] = "deterministic"
+                        deterministic_remediations.append({
+                            "finding_id": f.get("id"),
+                            "file": rel_file,
+                            "line": f.get("line", 1),
+                            "original": det_patch["original"],
+                            "patched": det_patch["patched"],
+                            "explanation": det_patch.get("explanation", ""),
+                        })
+                        continue
+                    context_snippet = _extract_line_context(file_cache[rel_file], f.get("line", 1), radius=12)
+
+        f_entry = {
+            "finding_id": f.get("id"),
+            "tool": f.get("tool"),
+            "rule_id": f.get("rule_id"),
+            "file": rel_file,
+            "line": f.get("line", 1),
+            "code_snippet": sanitize_text_for_llm(str(f.get("code_snippet") or "")),
+            "description": sanitize_text_for_llm(str(f.get("description") or "")),
+            "context_snippet": context_snippet,
+        }
+        candidates.append(f_entry)
+
+    if not llm:
+        return {"remediations": deterministic_remediations, "findings": findings}
+
+    if not candidates:
+        return {"remediations": deterministic_remediations, "findings": findings}
+
+    prompt = f"""
+You are an AI DevSecOps Remediation Agent. For each code security finding below, inspect its `context_snippet` and generate a real, syntactically valid drop-in code fix.
+
+Findings with surrounding context:
+{json.dumps(candidates, indent=2)}
+
+For each fixable issue, output an object with:
+1. "finding_id": Exact "finding_id" string from the finding above.
+2. "file": File path needing correction.
+3. "line": Integer line number.
+4. "original": Exact verbatim line(s) from `context_snippet` WITHOUT line-number prefixes (e.g., no "33: "). Include paired lines (such as SQL construction + cursor.execute) when both must change together.
+5. "patched": Valid executable replacement code matching exact indentation and driver/library syntax. NEVER put plain-English prose in "patched". If a safe code patch cannot be written, omit this finding.
+6. "explanation": Short explanation of why this patch fixes the flaw safely.
+
+VERIFIED GITHUB ACTION COMMIT SHA LOOKUP TABLE:
+- actions/checkout@v4 ➔ actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+- actions/setup-python@v5 ➔ actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+- actions/setup-node@v4 ➔ actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+- actions/cache@v4 ➔ actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+- zricethezav/gitleaks-action@v2 or gitleaks/gitleaks-action@v2 ➔ gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7
+- semgrep/semgrep-action@v1 or returntocorp/semgrep-action@v1 ➔ semgrep/semgrep-action@713efdd345f3035192eaa63f56867b88e63e4e5d
+
+CRITICAL SAFETY RULES:
+1. Never hallucinate commit SHAs outside the table above or Docker digests.
+2. Never put English advice text into "patched". "patched" must compile cleanly in the target file's language.
+
+Return ONLY a valid JSON list.
+"""
+
     try:
         response = await asyncio.wait_for(llm.ainvoke(prompt), timeout=45.0)
-        content = response.content.strip()
-        if content.startswith("```json"):
-            content = content.replace("```json", "", 1).replace("```", "", 1).strip()
-        remediations = json.loads(content)
-        return {"remediations": remediations}
+        remediations = _extract_json_payload(response.content, expect_list=True)
+        if not isinstance(remediations, list):
+            return {"remediations": []}
+
+        validated_remediations = []
+        by_id = {str(f.get("id")): f for f in findings if f.get("id")}
+        for rem in remediations:
+            if not isinstance(rem, dict):
+                continue
+            rem_file = str(rem.get("file") or "").strip().lstrip("./").lstrip("/")
+            orig = rem.get("original")
+            patched = rem.get("patched")
+            explanation = rem.get("explanation") or ""
+            if not orig or not patched or not isinstance(orig, str) or not isinstance(patched, str):
+                continue
+            if "[REDACTED]" in patched or looks_like_prose_not_code(patched, rem_file):
+                continue
+
+            # Verify replacement compiles cleanly against the actual file when available
+            full_text = file_cache.get(rem_file)
+            if full_text is not None and full_text:
+                updated_text = _apply_exact_block_patch(full_text, orig, patched)
+                if not updated_text:
+                    continue
+                ok, err = check_content_static_syntax(rem_file, updated_text)
+                if not ok:
+                    print(f"Skipping invalid remediation for {rem_file}: {err}")
+                    continue
+
+            validated_remediations.append(rem)
+
+            # Map validated patch directly onto its finding so preview UI & apply-fix share exact code
+            target_finding = by_id.get(str(rem.get("finding_id") or ""))
+            if not target_finding:
+                rem_line = rem.get("line")
+                for f in findings:
+                    f_file = str(f.get("file") or "").strip().lstrip("./").lstrip("/")
+                    if f_file == rem_file and (rem_line is None or f.get("line") == rem_line):
+                        if not f.get("patched_block"):
+                            target_finding = f
+                            break
+            if target_finding and not target_finding.get("patched_block"):
+                target_finding["original_block"] = orig
+                target_finding["patched_block"] = patched
+                if explanation and (
+                    not target_finding.get("fix_suggestion")
+                    or looks_like_prose_not_code(str(target_finding.get("fix_suggestion")), rem_file)
+                ):
+                    target_finding["fix_suggestion"] = explanation
+                if explanation and (
+                    not target_finding.get("suggested_fix")
+                    or looks_like_prose_not_code(str(target_finding.get("suggested_fix")), rem_file)
+                ):
+                    target_finding["suggested_fix"] = explanation
+
+        return {"remediations": validated_remediations}
     except Exception as e:
         print(f"Error in Remediation LLM node: {e}")
         return {"remediations": []}

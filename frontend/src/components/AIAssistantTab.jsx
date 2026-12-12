@@ -136,46 +136,46 @@ export default function AIAssistantTab({ scanId, findingsContext, repoName, veri
   };
 
   return (
-    <div className="bg-[#0f172a] border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col md:flex-row min-h-[650px] h-[calc(100vh-140px)] animate-in fade-in duration-200">
+    <div className="bg-white border border-[#DCE7F3] rounded-xl overflow-hidden shadow-sm flex flex-col md:flex-row min-h-[620px] h-[calc(100vh-160px)]">
       
-      {/* Sidebar: Scanner Context & Quick Guides */}
-      <div className="w-full md:w-80 bg-slate-900/60 border-r border-slate-800/80 p-5 flex flex-col justify-between shrink-0 gap-6">
+      {/* Context Sidebar */}
+      <div className="w-full md:w-80 bg-[#F5F7FA] border-b md:border-b-0 md:border-r border-[#DCE7F3] p-5 flex flex-col justify-between shrink-0 gap-6">
         <div className="space-y-6">
           <div>
-            <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-indigo-400" />
+            <h3 className="text-xs font-bold text-[#233E5D]/75 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-[#527DA5]" />
               AI Context Profile
             </h3>
-            <div className="bg-slate-950/60 border border-slate-850 p-4 rounded-xl space-y-3">
+            <div className="bg-white border border-[#DCE7F3] p-4 rounded-xl space-y-3">
               <div>
-                <span className="text-[10px] text-slate-500 uppercase block font-semibold">Active Repository</span>
-                <span className="text-xs text-slate-200 font-bold font-mono truncate block mt-0.5">
+                <span className="text-[10px] text-[#233E5D]/70 uppercase block font-semibold">Active Repository</span>
+                <span className="text-xs text-[#14243A] font-bold font-mono truncate block mt-0.5">
                   {repoName || 'None Loaded'}
                 </span>
               </div>
               <div>
-                <span className="text-[10px] text-slate-500 uppercase block font-semibold">Loaded Findings</span>
-                <span className="text-xs text-slate-200 font-bold block mt-0.5 flex items-center gap-1.5">
-                  <ShieldAlert className="w-3.5 h-3.5 text-indigo-400" />
+                <span className="text-[10px] text-[#233E5D]/70 uppercase block font-semibold">Loaded Findings</span>
+                <span className="text-xs text-[#14243A] font-bold mt-0.5 flex items-center gap-1.5">
+                  <ShieldAlert className="w-3.5 h-3.5 text-[#527DA5]" />
                   {findingsContext?.length || 0} Alerts Active
                 </span>
               </div>
               {verificationContext && (
                 <>
-                  <div className="border-t border-slate-800/60 pt-2.5">
-                    <span className="text-[10px] text-slate-500 uppercase block font-semibold">Verification State</span>
-                    <span className="text-xs font-bold block mt-0.5 text-emerald-400">
+                  <div className="border-t border-[#DCE7F3]/70 pt-2.5">
+                    <span className="text-[10px] text-[#233E5D]/70 uppercase block font-semibold">Verification State</span>
+                    <span className="text-xs font-bold block mt-0.5 text-emerald-700">
                       {verificationContext.verification_label || verificationContext.status || 'UNVERIFIED'}
                     </span>
-                    <span className="text-[10px] text-slate-400 block mt-0.5">
+                    <span className="text-[10px] text-[#233E5D]/70 block mt-0.5">
                       {verificationContext.total_applied || 0} verified • {verificationContext.total_reverted || 0} reverted
                     </span>
                   </div>
                   {verificationContext.published_prs?.length > 0 && (
-                    <div className="border-t border-slate-800/60 pt-2.5">
-                      <span className="text-[10px] text-slate-500 uppercase block font-semibold">Published PRs</span>
-                      <span className="text-xs font-bold block mt-0.5 text-indigo-400">
-                        {verificationContext.published_prs.length} Draft PRs active
+                    <div className="border-t border-[#DCE7F3]/70 pt-2.5">
+                      <span className="text-[10px] text-[#233E5D]/70 uppercase block font-semibold">Published PRs</span>
+                      <span className="text-xs font-bold block mt-0.5 text-[#527DA5]">
+                        {verificationContext.published_prs.length} PR(s) active
                       </span>
                     </div>
                   )}
@@ -185,79 +185,79 @@ export default function AIAssistantTab({ scanId, findingsContext, repoName, veri
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">
+            <h3 className="text-xs font-bold text-[#233E5D]/75 uppercase tracking-wider mb-3">
               Quick Reference Prompts
             </h3>
             <div className="space-y-2 text-xs">
               <button 
                 onClick={() => handleSuggestionClick("Generate a complete, fully secured template for GitHub Actions CI/CD workflows.")}
-                className="w-full text-left bg-slate-950/30 hover:bg-slate-900 border border-slate-850 hover:border-slate-750 px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-slate-100 flex items-center gap-2 transition-all"
+                className="w-full text-left bg-white hover:bg-[#DCE7F3]/40 border border-[#DCE7F3] hover:border-[#527DA5] px-3.5 py-2.5 rounded-xl text-[#233E5D] hover:text-[#14243A] flex items-center gap-2 transition-all cursor-pointer"
               >
-                <Terminal className="w-4 h-4 text-emerald-400 shrink-0" />
+                <Terminal className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>Generate Secure YAML</span>
               </button>
               <button 
                 onClick={() => handleSuggestionClick("Explain how secrets leakage happens in Git history and how to prevent it.")}
-                className="w-full text-left bg-slate-950/30 hover:bg-slate-900 border border-slate-850 hover:border-slate-750 px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-slate-100 flex items-center gap-2 transition-all"
+                className="w-full text-left bg-white hover:bg-[#DCE7F3]/40 border border-[#DCE7F3] hover:border-[#527DA5] px-3.5 py-2.5 rounded-xl text-[#233E5D] hover:text-[#14243A] flex items-center gap-2 transition-all cursor-pointer"
               >
-                <Key className="w-4 h-4 text-amber-400 shrink-0" />
+                <Key className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>Secret Leak Mitigation</span>
               </button>
               <button 
                 onClick={() => handleSuggestionClick("What are Docker best practices regarding user execution permissions?")}
-                className="w-full text-left bg-slate-950/30 hover:bg-slate-900 border border-slate-850 hover:border-slate-750 px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-slate-100 flex items-center gap-2 transition-all"
+                className="w-full text-left bg-white hover:bg-[#DCE7F3]/40 border border-[#DCE7F3] hover:border-[#527DA5] px-3.5 py-2.5 rounded-xl text-[#233E5D] hover:text-[#14243A] flex items-center gap-2 transition-all cursor-pointer"
               >
-                <Container className="w-4 h-4 text-purple-400 shrink-0" />
+                <Container className="w-4 h-4 text-[#527DA5] shrink-0" />
                 <span>Dockerfile Hardening</span>
               </button>
               <button 
                 onClick={() => handleSuggestionClick("How can I audit third-party dependency vulnerabilities (SCA)?")}
-                className="w-full text-left bg-slate-950/30 hover:bg-slate-900 border border-slate-850 hover:border-slate-750 px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-slate-100 flex items-center gap-2 transition-all"
+                className="w-full text-left bg-white hover:bg-[#DCE7F3]/40 border border-[#DCE7F3] hover:border-[#527DA5] px-3.5 py-2.5 rounded-xl text-[#233E5D] hover:text-[#14243A] flex items-center gap-2 transition-all cursor-pointer"
               >
-                <Layers className="w-4 h-4 text-blue-400 shrink-0" />
+                <Layers className="w-4 h-4 text-sky-600 shrink-0" />
                 <span>Dependency Audits</span>
               </button>
             </div>
           </div>
         </div>
 
-        <div className="bg-indigo-950/20 border border-indigo-900/30 p-3 rounded-xl flex gap-2.5 items-start">
-          <HelpCircle className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
-          <p className="text-[10px] text-indigo-200 leading-relaxed">
+        <div className="bg-[#DCE7F3]/50 border border-[#527DA5]/35 p-3 rounded-xl flex gap-2.5 items-start">
+          <HelpCircle className="w-4 h-4 text-[#527DA5] shrink-0 mt-0.5" />
+          <p className="text-[11px] text-[#14243A] leading-relaxed">
             The AI automatically consumes Gitleaks, Hadolint, Actionlint, Semgrep, and OSV linter logs to provide precise remediations.
           </p>
         </div>
       </div>
 
       {/* Main Messaging Interface */}
-      <div className="flex-1 flex flex-col justify-between bg-slate-950/20 min-w-0">
+      <div className="flex-1 flex flex-col justify-between bg-white min-w-0">
         
         {/* Messages Feed */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {messages.map((msg, idx) => (
             <div 
               key={idx} 
-              className={`flex items-start gap-4 max-w-4xl ${
+              className={`flex items-start gap-3.5 max-w-4xl ${
                 msg.sender === 'user' ? 'flex-row-reverse ml-auto' : ''
               }`}
             >
               {/* Avatar */}
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0 shadow-lg ${
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0 ${
                 msg.sender === 'user' 
-                  ? 'bg-gradient-to-tr from-purple-600 to-indigo-600 shadow-purple-600/10' 
-                  : 'bg-gradient-to-tr from-indigo-500 to-emerald-500 shadow-indigo-500/10'
+                  ? 'bg-[#14243A]' 
+                  : 'bg-[#527DA5]'
               }`}>
-                {msg.sender === 'user' ? <User className="w-5 h-5" /> : <Bot className="w-5 h-5" />}
+                {msg.sender === 'user' ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
               </div>
 
               {/* Message Bubble */}
-              <div className={`flex-1 min-w-0 rounded-2xl p-4 border transition-all ${
+              <div className={`flex-1 min-w-0 rounded-xl p-4 border ${
                 msg.sender === 'user' 
-                  ? 'bg-purple-600/10 border-purple-800/40 text-purple-100 max-w-xl' 
-                  : 'bg-[#0f172a]/60 border-slate-800/80 shadow-md text-slate-300'
+                  ? 'bg-[#DCE7F3]/55 border-[#527DA5]/35 text-[#14243A] max-w-xl' 
+                  : 'bg-[#F5F7FA] border-[#DCE7F3] text-[#14243A]'
               }`}>
                 {msg.sender === 'user' ? (
-                  <p className="text-xs whitespace-pre-wrap leading-relaxed">{msg.text}</p>
+                  <p className="text-xs sm:text-sm whitespace-pre-wrap leading-relaxed font-medium">{msg.text}</p>
                 ) : (
                   <MarkdownRenderer content={msg.text} />
                 )}
@@ -266,17 +266,17 @@ export default function AIAssistantTab({ scanId, findingsContext, repoName, veri
           ))}
 
           {loading && (
-            <div className="flex items-start gap-4 max-w-2xl">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 to-emerald-500 flex items-center justify-center text-white shrink-0 shadow-lg shadow-indigo-500/10 animate-pulse">
-                <Bot className="w-5 h-5" />
+            <div className="flex items-start gap-3.5 max-w-2xl">
+              <div className="w-8 h-8 rounded-lg bg-[#527DA5] flex items-center justify-center text-white shrink-0 animate-pulse">
+                <Bot className="w-4 h-4" />
               </div>
-              <div className="bg-[#0f172a]/60 border border-slate-800/80 rounded-2xl p-5 text-slate-400 flex items-center gap-3">
+              <div className="bg-[#F5F7FA] border border-[#DCE7F3] rounded-xl p-4 text-[#233E5D] flex items-center gap-3">
                 <div className="flex space-x-1.5">
-                  <div className="w-2.5 h-2.5 bg-indigo-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                  <div className="w-2.5 h-2.5 bg-purple-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                  <div className="w-2.5 h-2.5 bg-indigo-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                  <div className="w-2 h-2 bg-[#527DA5] rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-2 h-2 bg-[#233E5D] rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-2 h-2 bg-[#527DA5] rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
                 </div>
-                <span className="text-xs italic text-indigo-400/80">Sphere is writing a response...</span>
+                <span className="text-xs text-[#527DA5] font-medium">Sphere is writing a response...</span>
               </div>
             </div>
           )}
@@ -285,13 +285,12 @@ export default function AIAssistantTab({ scanId, findingsContext, repoName, veri
         </div>
 
         {/* Input area & dynamic recommendations */}
-        <div className="p-6 border-t border-slate-800/80 bg-slate-900/20">
+        <div className="p-5 border-t border-[#DCE7F3] bg-[#F5F7FA]">
           
-          {/* Dynamic Suggestion Chips (only display when not active loading) */}
           {!loading && (
-            <div className="mb-4">
-              <div className="flex items-center gap-1.5 text-[10px] text-slate-500 uppercase tracking-widest font-semibold mb-2">
-                <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+            <div className="mb-3.5">
+              <div className="flex items-center gap-1.5 text-[10px] text-[#233E5D]/75 uppercase tracking-wider font-bold mb-2">
+                <Sparkles className="w-3.5 h-3.5 text-[#527DA5]" />
                 Recommended queries
               </div>
               <div className="flex flex-wrap gap-2">
@@ -299,7 +298,7 @@ export default function AIAssistantTab({ scanId, findingsContext, repoName, veri
                   <button
                     key={i}
                     onClick={() => handleSuggestionClick(sug.query)}
-                    className="text-[11px] font-medium bg-slate-900 hover:bg-slate-850 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-slate-100 px-3.5 py-1.5 rounded-full transition-all text-left"
+                    className="text-[11px] font-medium bg-white hover:bg-[#DCE7F3]/50 border border-[#DCE7F3] hover:border-[#527DA5] text-[#233E5D] hover:text-[#14243A] px-3 py-1.5 rounded-full transition-all text-left cursor-pointer"
                   >
                     {sug.label}
                   </button>
@@ -314,11 +313,11 @@ export default function AIAssistantTab({ scanId, findingsContext, repoName, veri
               e.preventDefault();
               handleSend();
             }} 
-            className="flex gap-3 bg-slate-950 border border-slate-800/80 p-2.5 rounded-2xl focus-within:border-indigo-500 transition-colors shadow-inner"
+            className="flex gap-2.5 bg-white border border-[#DCE7F3] p-2 rounded-xl focus-within:border-[#527DA5] transition-colors"
           >
             <input
               type="text"
-              className="flex-1 bg-transparent px-4 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none"
+              className="flex-1 bg-transparent px-3 py-2 text-xs text-[#14243A] placeholder-[#233E5D]/45 focus:outline-none"
               placeholder="Ask a question about your scan, code, or secure pipelines..."
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
@@ -327,9 +326,9 @@ export default function AIAssistantTab({ scanId, findingsContext, repoName, veri
             <button
               type="submit"
               disabled={loading || !inputText.trim()}
-              className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-xl px-4 py-2.5 flex items-center justify-center gap-1.5 shadow-lg shadow-indigo-600/10 active:scale-95 transition-all focus:outline-none"
+              className="bg-[#527DA5] hover:bg-[#233E5D] disabled:opacity-40 text-white rounded-lg px-4 py-2 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
-              <Send className="w-4 h-4" />
+              <Send className="w-3.5 h-3.5" />
               <span className="text-xs font-semibold hidden sm:inline">Ask AI</span>
             </button>
           </form>

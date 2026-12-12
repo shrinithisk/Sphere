@@ -1,7 +1,7 @@
 import React from 'react';
 import { Copy, Check } from 'lucide-react';
 
-export default function MarkdownRenderer({ content, className = "text-slate-300", marginClass = "my-2.5", badgeColor = "indigo" }) {
+export default function MarkdownRenderer({ content, className = "text-[#233E5D]", marginClass = "my-2.5", badgeColor = "indigo" }) {
   if (!content) return null;
 
   const formatObjectItem = (item, idx) => {
@@ -114,29 +114,29 @@ export default function MarkdownRenderer({ content, className = "text-slate-300"
       if (trimmed.startsWith('#### ')) {
         flushList(idx);
         elements.push(
-          <h5 key={idx} className="text-sm font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">
+          <h5 key={idx} className="text-xs font-bold uppercase tracking-wider text-[#233E5D]/75 mt-5 mb-2">
             {parseInlineStyles(trimmed.slice(5))}
           </h5>
         );
       } else if (trimmed.startsWith('### ')) {
         flushList(idx);
         elements.push(
-          <h4 key={idx} className="text-base font-bold text-slate-100 mt-6 mb-3 flex items-center gap-2">
-            <span className="w-1.5 h-4 bg-indigo-500 rounded-full inline-block"></span>
+          <h4 key={idx} className="text-sm font-bold text-[#14243A] mt-5 mb-2.5 flex items-center gap-2">
+            <span className="w-1.5 h-4 bg-[#527DA5] rounded-full inline-block"></span>
             {parseInlineStyles(trimmed.slice(4))}
           </h4>
         );
       } else if (trimmed.startsWith('## ')) {
         flushList(idx);
         elements.push(
-          <h3 key={idx} className="text-lg font-bold text-slate-100 mt-8 mb-4 border-b border-slate-800 pb-2">
+          <h3 key={idx} className="text-base font-bold text-[#14243A] mt-6 mb-3 border-b border-[#DCE7F3] pb-2">
             {parseInlineStyles(trimmed.slice(3))}
           </h3>
         );
       } else if (trimmed.startsWith('# ')) {
         flushList(idx);
         elements.push(
-          <h2 key={idx} className="text-xl font-bold text-slate-100 mt-10 mb-5">
+          <h2 key={idx} className="text-lg font-bold text-[#14243A] mt-8 mb-4">
             {parseInlineStyles(trimmed.slice(2))}
           </h2>
         );
@@ -144,7 +144,7 @@ export default function MarkdownRenderer({ content, className = "text-slate-300"
       // Horizontal Rules
       else if (trimmed === '---') {
         flushList(idx);
-        elements.push(<hr key={idx} className="my-6 border-slate-800" />);
+        elements.push(<hr key={idx} className="my-5 border-[#DCE7F3]" />);
       }
       // Numbered lists
       else if (/^\d+\.\s+/.test(trimmed)) {
@@ -152,15 +152,15 @@ export default function MarkdownRenderer({ content, className = "text-slate-300"
         const match = trimmed.match(/^(\d+)\.\s+(.*)$/);
         const isRed = badgeColor === 'red';
         elements.push(
-          <div key={idx} className="flex gap-3.5 items-start mt-3.5 first:mt-1">
-            <span className={`shrink-0 flex items-center justify-center w-5.5 h-5.5 rounded-lg font-mono font-bold text-[10px] shadow-sm select-none ${
+          <div key={idx} className="flex gap-3 items-start mt-3 first:mt-1">
+            <span className={`shrink-0 flex items-center justify-center w-6 h-6 rounded-lg font-mono font-bold text-[10px] select-none border ${
               isRed 
-                ? 'bg-red-500/10 border border-red-500/25 text-red-400' 
-                : 'bg-indigo-500/10 border border-indigo-500/25 text-indigo-400'
+                ? 'bg-red-50 border-red-200 text-red-700' 
+                : 'bg-[#DCE7F3]/60 border-[#527DA5]/35 text-[#14243A]'
             }`}>
               {String(match[1]).padStart(2, '0')}
             </span>
-            <div className={`text-xs leading-relaxed flex-1 mt-0.5 ${className}`}>
+            <div className={`text-xs sm:text-sm leading-relaxed flex-1 mt-0.5 ${className}`}>
               {parseInlineStyles(match[2])}
             </div>
           </div>
@@ -188,15 +188,15 @@ export default function MarkdownRenderer({ content, className = "text-slate-300"
               handled = true;
               const isRed = badgeColor === 'red';
               elements.push(
-                <div key={idx} className="my-3 bg-slate-950/60 border border-slate-800/80 p-4 rounded-xl shadow-md space-y-1.5">
+                <div key={idx} className="my-3 bg-[#F5F7FA] border border-[#DCE7F3] p-4 rounded-xl space-y-1.5">
                   {title && (
-                    <h4 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                      <span className={`w-1.5 h-3.5 rounded-full inline-block ${isRed ? 'bg-red-500' : 'bg-indigo-500'}`}></span>
+                    <h4 className="text-sm font-bold text-[#14243A] flex items-center gap-2">
+                      <span className={`w-1.5 h-3.5 rounded-full inline-block ${isRed ? 'bg-red-500' : 'bg-[#527DA5]'}`}></span>
                       {parseInlineStyles(title)}
                     </h4>
                   )}
                   {desc && (
-                    <div className={`text-xs leading-relaxed text-slate-300 ${className}`}>
+                    <div className={`text-xs leading-relaxed text-[#233E5D] ${className}`}>
                       {parseInlineStyles(desc)}
                     </div>
                   )}
@@ -224,7 +224,7 @@ export default function MarkdownRenderer({ content, className = "text-slate-300"
         if (inList) {
           // If we were in a list but this line doesn't start with a bullet, it might be a continuation
           listItems.push(
-            <div key={idx} className="pl-4 mt-1 text-slate-400 text-[11px] leading-relaxed">
+            <div key={idx} className="pl-4 mt-1 text-slate-600 text-xs leading-relaxed">
               {parseInlineStyles(trimmed)}
             </div>
           );
@@ -250,10 +250,10 @@ export default function MarkdownRenderer({ content, className = "text-slate-300"
 
     return parts.map((part, idx) => {
       if (part.startsWith('**') && part.endsWith('**')) {
-        return <strong key={idx} className="font-bold text-slate-100">{part.slice(2, -2)}</strong>;
+        return <strong key={idx} className="font-semibold text-[#14243A]">{part.slice(2, -2)}</strong>;
       }
       if (part.startsWith('`') && part.endsWith('`')) {
-        return <code key={idx} className="px-1.5 py-0.5 bg-slate-900 border border-slate-800 rounded text-purple-300 font-mono text-xs">{part.slice(1, -1)}</code>;
+        return <code key={idx} className="px-1.5 py-0.5 bg-[#DCE7F3]/50 border border-[#DCE7F3] rounded text-[#14243A] font-mono text-xs">{part.slice(1, -1)}</code>;
       }
       if (part.startsWith('[') && part.endsWith(')') && part.includes('](')) {
         const mid = part.indexOf('](');
@@ -265,7 +265,7 @@ export default function MarkdownRenderer({ content, className = "text-slate-300"
             href={linkUrl} 
             target="_blank" 
             rel="noopener noreferrer" 
-            className="text-indigo-400 hover:text-indigo-300 hover:underline font-semibold"
+            className="text-[#527DA5] hover:text-[#233E5D] hover:underline font-semibold"
           >
             {linkText}
           </a>
@@ -285,19 +285,19 @@ export default function MarkdownRenderer({ content, className = "text-slate-300"
           const code = match ? match[2].trim() : part.slice(3, -3).trim();
 
           return (
-            <div key={idx} className="my-4 bg-slate-950 border border-slate-850 rounded-xl overflow-hidden shadow-inner font-mono text-sm">
-              <div className="bg-[#121b2e] px-4 py-2 border-b border-slate-850 flex items-center justify-between text-slate-400 text-xs">
+            <div key={idx} className="my-4 bg-[#14243A] border border-[#233E5D] rounded-xl overflow-hidden font-mono text-xs">
+              <div className="bg-[#233E5D] px-4 py-2 border-b border-[#527DA5]/30 flex items-center justify-between text-[#DCE7F3] text-xs">
                 <span className="font-semibold uppercase tracking-wider">{lang || 'code'}</span>
                 <button
                   id={`copy-btn-${idx}`}
                   onClick={() => copyToClipboard(code, idx)}
-                  className="hover:text-slate-200 transition-colors flex items-center gap-1.5 focus:outline-none"
+                  className="hover:text-white transition-colors flex items-center gap-1.5 focus:outline-none"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   Copy
                 </button>
               </div>
-              <pre className="p-4 overflow-x-auto text-slate-300 leading-relaxed font-mono">
+              <pre className="p-4 overflow-x-auto text-[#F5F7FA] leading-relaxed font-mono">
                 <code>{code}</code>
               </pre>
             </div>

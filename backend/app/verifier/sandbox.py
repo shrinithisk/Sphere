@@ -6,7 +6,7 @@ import re
 import json
 from typing import Optional, List, Dict, Any, Tuple
 from app.planner.schema import UnifiedFinding
-from app.verifier.syntax_checker import reconcile_npm_lockfile, clean_sandbox_package_manager_configs
+from app.verifier.syntax_checker import reconcile_npm_lockfile, clean_sandbox_package_manager_configs, looks_like_prose_not_code
 
 
 def resolve_sandbox_file(sandbox_root: str, file_path: str) -> str:
@@ -157,6 +157,10 @@ class RepoSandbox:
         # Item 4: Reject any patch that contains the redaction marker
         if "[REDACTED]" in patch_block or "[REDACTED_PRIVATE_KEY]" in patch_block:
             return False, f"Patch rejected for {finding.id}: suggested patch contains '[REDACTED]' marker, which would corrupt source code."
+
+        prose_err = looks_like_prose_not_code(patch_block, finding.file)
+        if prose_err:
+            return False, f"Patch rejected for {finding.id}: {prose_err}"
 
         try:
             with open(target_full, "r", encoding="utf-8", errors="ignore") as f:

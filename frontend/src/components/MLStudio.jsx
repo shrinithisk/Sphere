@@ -156,19 +156,19 @@ export default function MLStudio() {
   return (
     <div className="space-y-6">
       {/* Top Header Card */}
-      <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+      <div className="bg-white border border-[#DCE7F3] rounded-xl p-6 shadow-sm space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#DCE7F3] pb-4">
           <div>
-            <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
-              <Cpu className="w-5 h-5 text-indigo-400" />
-              Patch Safety & Repository Impact Simulator
+            <h2 className="text-base font-bold text-[#14243A] flex items-center gap-2">
+              <Cpu className="w-5 h-5 text-[#527DA5]" />
+              Patch Safety &amp; Repository Impact Simulator
             </h2>
-            <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+            <p className="text-xs text-[#233E5D] mt-1 leading-relaxed">
               Simulate how automated security patches affect repository build stability, CI workflows, and code compatibility before merging.
             </p>
           </div>
           <div className="flex items-center gap-2 self-start md:self-auto">
-            <span className="text-[11px] font-mono text-slate-400 px-3 py-1 rounded-md bg-slate-900 border border-slate-800">
+            <span className="text-[11px] font-mono text-[#14243A] font-semibold px-3 py-1 rounded-full bg-[#DCE7F3]/60 border border-[#527DA5]/35">
               Model: Random Forest Ensemble
             </span>
           </div>
@@ -176,26 +176,26 @@ export default function MLStudio() {
 
         {/* Preset Scenarios & Custom Toggle */}
         <div className="flex items-center gap-2 flex-wrap pt-1">
-          <span className="text-xs font-semibold text-slate-400 mr-1">Scenarios:</span>
+          <span className="text-xs font-semibold text-[#233E5D] mr-1">Scenarios:</span>
           {PRESET_SCENARIOS.map((p) => {
             const isSelected = !isCustom && selectedPreset === p.id;
             return (
               <button
                 key={p.id}
                 onClick={() => handleSelectPreset(p)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer flex items-center gap-2 ${
+                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer flex items-center gap-2 ${
                   isSelected
-                    ? 'bg-slate-800 border-slate-600 text-slate-100 font-semibold shadow-sm'
-                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                    ? 'bg-[#DCE7F3]/70 border-[#527DA5] text-[#14243A] font-semibold shadow-sm'
+                    : 'bg-white border-[#DCE7F3] text-[#233E5D] hover:text-[#14243A] hover:border-[#527DA5]/50'
                 }`}
               >
                 <span>{p.title}</span>
-                <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-semibold ${
                   p.badgeColor === 'emerald'
-                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                     : p.badgeColor === 'red'
-                    ? 'bg-red-500/10 text-red-400 border border-red-500/20'
-                    : 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
+                    ? 'bg-red-50 text-red-700 border border-red-200'
+                    : 'bg-[#F5F7FA] text-[#233E5D] border border-[#DCE7F3]'
                 }`}>
                   {p.badge}
                 </span>
@@ -205,21 +205,21 @@ export default function MLStudio() {
 
           <button
             onClick={() => setIsCustom(true)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer flex items-center gap-1.5 ${
               isCustom
-                ? 'bg-slate-800 border-slate-600 text-slate-100 font-semibold shadow-sm'
-                : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                ? 'bg-[#DCE7F3]/70 border-[#527DA5] text-[#14243A] font-semibold shadow-sm'
+                : 'bg-white border-[#DCE7F3] text-[#233E5D] hover:text-[#14243A] hover:border-[#527DA5]/50'
             }`}
           >
-            <Sliders className="w-3.5 h-3.5 text-slate-400" />
+            <Sliders className="w-3.5 h-3.5 text-[#527DA5]" />
             <span>Custom Patch</span>
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="bg-red-950/20 border border-red-500/30 p-3.5 rounded-xl flex items-center gap-2.5 text-red-300 text-xs">
-          <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+        <div className="bg-red-50 border border-red-200 p-3.5 rounded-xl flex items-center gap-2.5 text-red-700 text-xs font-medium">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-red-600" />
           <span>{error}</span>
         </div>
       )}
@@ -229,13 +229,13 @@ export default function MLStudio() {
         
         {/* Left Column: Patch Details & Diff (5 cols) */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-                <FileCode className="w-4 h-4 text-indigo-400" />
+          <div className="bg-white border border-[#DCE7F3] rounded-xl p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-[#DCE7F3] pb-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#233E5D] flex items-center gap-2">
+                <FileCode className="w-4 h-4 text-[#527DA5]" />
                 {isCustom ? 'Custom Patch Input' : 'Proposed Patch Diff'}
               </h3>
-              <span className="text-[11px] font-mono text-slate-500">
+              <span className="text-[11px] font-mono text-[#233E5D]/70">
                 {isCustom ? 'Interactive' : finding.tool}
               </span>
             </div>
@@ -245,32 +245,32 @@ export default function MLStudio() {
               <form onSubmit={handleRunCustomSimulation} className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] text-slate-400 block mb-1">Target File</label>
+                    <label className="text-[11px] font-semibold text-[#233E5D] block mb-1">Target File</label>
                     <input
                       type="text"
                       value={customFile}
                       onChange={(e) => setCustomFile(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono"
+                      className="w-full bg-white border border-[#DCE7F3] rounded-lg px-2.5 py-1.5 text-xs text-[#14243A] focus:outline-none focus:border-[#527DA5] font-mono"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] text-slate-400 block mb-1">Package / Dependency</label>
+                    <label className="text-[11px] font-semibold text-[#233E5D] block mb-1">Package / Dependency</label>
                     <input
                       type="text"
                       value={customPackage}
                       onChange={(e) => setCustomPackage(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono"
+                      className="w-full bg-white border border-[#DCE7F3] rounded-lg px-2.5 py-1.5 text-xs text-[#14243A] focus:outline-none focus:border-[#527DA5] font-mono"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] text-slate-400 block mb-1">Scanner Tool</label>
+                    <label className="text-[11px] font-semibold text-[#233E5D] block mb-1">Scanner Tool</label>
                     <select
                       value={customTool}
                       onChange={(e) => setCustomTool(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                      className="w-full bg-white border border-[#DCE7F3] rounded-lg px-2.5 py-1.5 text-xs text-[#14243A] focus:outline-none focus:border-[#527DA5]"
                     >
                       <option value="osv">OSV-Scanner (SCA)</option>
                       <option value="semgrep">Semgrep (SAST)</option>
@@ -279,11 +279,11 @@ export default function MLStudio() {
                     </select>
                   </div>
                   <div>
-                    <label className="text-[11px] text-slate-400 block mb-1">Repo Language</label>
+                    <label className="text-[11px] font-semibold text-[#233E5D] block mb-1">Repo Language</label>
                     <select
                       value={customLanguage}
                       onChange={(e) => setCustomLanguage(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                      className="w-full bg-white border border-[#DCE7F3] rounded-lg px-2.5 py-1.5 text-xs text-[#14243A] focus:outline-none focus:border-[#527DA5]"
                     >
                       <option value="python">Python</option>
                       <option value="javascript">JavaScript / TypeScript</option>
@@ -294,39 +294,39 @@ export default function MLStudio() {
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">Original Vulnerable Code</label>
+                  <label className="text-[11px] font-semibold text-[#233E5D] block mb-1">Original Vulnerable Code</label>
                   <textarea
                     rows={3}
                     value={customOriginal}
                     onChange={(e) => setCustomOriginal(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs font-mono text-red-300 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-red-50/40 border border-[#DCE7F3] rounded-lg p-2 text-xs font-mono text-red-700 focus:outline-none focus:border-[#527DA5]"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">Proposed Patched Code</label>
+                  <label className="text-[11px] font-semibold text-[#233E5D] block mb-1">Proposed Patched Code</label>
                   <textarea
                     rows={3}
                     value={customPatched}
                     onChange={(e) => setCustomPatched(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs font-mono text-emerald-300 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-emerald-50/40 border border-[#DCE7F3] rounded-lg p-2 text-xs font-mono text-emerald-700 focus:outline-none focus:border-[#527DA5]"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">Patch Description</label>
+                  <label className="text-[11px] font-semibold text-[#233E5D] block mb-1">Patch Description</label>
                   <input
                     type="text"
                     value={customDesc}
                     onChange={(e) => setCustomDesc(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-white border border-[#DCE7F3] rounded-lg px-2.5 py-1.5 text-xs text-[#14243A] focus:outline-none focus:border-[#527DA5]"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={simulating}
-                  className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-2 bg-[#527DA5] hover:bg-[#233E5D] disabled:opacity-50 text-white text-xs font-semibold rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${simulating ? 'animate-spin' : ''}`} />
                   {simulating ? 'Evaluating Safety...' : 'Run Safety Simulation'}
@@ -335,24 +335,24 @@ export default function MLStudio() {
             ) : (
               /* Preset Patch Preview */
               <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs font-mono text-slate-400 bg-slate-950 px-3 py-2 rounded-lg border border-slate-850">
-                  <span className="text-slate-300 font-semibold">{finding.file}</span>
-                  <span className="text-slate-500">{finding.package}</span>
+                <div className="flex items-center justify-between text-xs font-mono text-[#233E5D] bg-[#F5F7FA] px-3 py-2 rounded-lg border border-[#DCE7F3]">
+                  <span className="text-[#14243A] font-semibold">{finding.file}</span>
+                  <span className="text-[#233E5D]/70">{finding.package}</span>
                 </div>
 
-                <p className="text-xs text-slate-400 leading-relaxed">
+                <p className="text-xs text-[#233E5D] leading-relaxed">
                   {finding.description}
                 </p>
 
                 {/* Diff View */}
                 <div className="space-y-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-[#233E5D]/75 block">
                     Unified Code Delta
                   </span>
 
-                  <div className="rounded-lg border border-slate-800 overflow-hidden font-mono text-xs">
+                  <div className="rounded-lg border border-[#DCE7F3] overflow-hidden font-mono text-xs">
                     {/* Original Block */}
-                    <div className="bg-red-950/20 border-b border-slate-850 p-2.5 text-red-300/90 flex gap-2">
+                    <div className="bg-red-50 border-b border-[#DCE7F3] p-2.5 text-red-700 flex gap-2">
                       <span className="text-red-500 select-none font-bold">-</span>
                       <pre className="whitespace-pre-wrap font-mono text-[11px] leading-tight">
                         {finding.original_block}
@@ -360,8 +360,8 @@ export default function MLStudio() {
                     </div>
 
                     {/* Patched Block */}
-                    <div className="bg-emerald-950/20 p-2.5 text-emerald-300/90 flex gap-2">
-                      <span className="text-emerald-500 select-none font-bold">+</span>
+                    <div className="bg-emerald-50 p-2.5 text-emerald-700 flex gap-2">
+                      <span className="text-emerald-600 select-none font-bold">+</span>
                       <pre className="whitespace-pre-wrap font-mono text-[11px] leading-tight">
                         {finding.patched_block}
                       </pre>
@@ -369,7 +369,7 @@ export default function MLStudio() {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-850 flex items-center justify-between text-[11px] text-slate-500">
+                <div className="pt-2 border-t border-[#DCE7F3] flex items-center justify-between text-[11px] text-[#233E5D]/75">
                   <span>Runtime: {repoLanguage}</span>
                   <span>Target: {finding.file.split('/').pop()}</span>
                 </div>
@@ -380,16 +380,16 @@ export default function MLStudio() {
 
         {/* Right Column: Repository Impact & CI Pass Analysis (7 cols) */}
         <div className="lg:col-span-7 space-y-4">
-          <div className="bg-[#0f172a] border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+          <div className="bg-white border border-[#DCE7F3] rounded-xl p-6 shadow-sm space-y-5">
             
             {/* Header / Likelihood Card */}
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-                <Activity className="w-4 h-4 text-emerald-400" />
-                Repository Impact & CI Stability Assessment
+            <div className="flex items-center justify-between border-b border-[#DCE7F3] pb-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#233E5D] flex items-center gap-2">
+                <Activity className="w-4 h-4 text-emerald-600" />
+                Repository Impact &amp; CI Stability Assessment
               </h3>
               {simulating && (
-                <span className="text-[11px] text-indigo-400 flex items-center gap-1 font-mono">
+                <span className="text-[11px] text-[#527DA5] flex items-center gap-1 font-mono font-semibold">
                   <RefreshCw className="w-3 h-3 animate-spin" /> Evaluating...
                 </span>
               )}
@@ -399,25 +399,25 @@ export default function MLStudio() {
             {simResult ? (
               <div className={`p-4 rounded-xl border space-y-2.5 ${
                 isHighRisk
-                  ? 'bg-red-950/20 border-red-500/30 text-red-200'
+                  ? 'bg-red-50 border-red-200 text-red-900'
                   : isModerateRisk
-                  ? 'bg-yellow-950/20 border-yellow-500/30 text-yellow-200'
-                  : 'bg-emerald-950/20 border-emerald-500/30 text-emerald-200'
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-900'
               }`}>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     {isLowRisk ? (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                     ) : isModerateRisk ? (
-                      <AlertTriangle className="w-5 h-5 text-yellow-400 shrink-0" />
+                      <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
                     ) : (
-                      <XCircle className="w-5 h-5 text-red-400 shrink-0" />
+                      <XCircle className="w-5 h-5 text-red-600 shrink-0" />
                     )}
                     <div>
                       <span className="text-xs font-bold uppercase tracking-wide">
                         {isLowRisk ? 'Low Risk — Safe to Merge' : isModerateRisk ? 'Moderate Risk — Review Advised' : 'High Risk — CI Break Predicted'}
                       </span>
-                      <p className="text-[11px] text-slate-300 mt-0.5">
+                      <p className="text-[11px] text-[#233E5D] mt-0.5">
                         {simResult.recommendation}
                       </p>
                     </div>
@@ -427,7 +427,7 @@ export default function MLStudio() {
                     <span className="text-2xl font-bold font-mono block">
                       {passPct}%
                     </span>
-                    <span className="text-[10px] uppercase font-semibold text-slate-400">
+                    <span className="text-[10px] uppercase font-semibold text-[#233E5D]">
                       CI Pass Likelihood
                     </span>
                   </div>
@@ -437,46 +437,46 @@ export default function MLStudio() {
 
             {/* Impact Dimensions 4-Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-slate-950 p-3 rounded-xl border border-slate-850">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block mb-1">CI Safety</span>
-                <span className={`text-base font-bold font-mono ${isLowRisk ? 'text-emerald-400' : isModerateRisk ? 'text-yellow-400' : 'text-red-400'}`}>
+              <div className="bg-[#F5F7FA] p-3 rounded-xl border border-[#DCE7F3]">
+                <span className="text-[10px] uppercase font-bold text-[#233E5D]/75 block mb-1">CI Safety</span>
+                <span className={`text-base font-bold font-mono ${isLowRisk ? 'text-emerald-700' : isModerateRisk ? 'text-amber-700' : 'text-red-700'}`}>
                   {passPct}% Pass
                 </span>
-                <span className="text-[10px] text-slate-500 block mt-0.5">
+                <span className="text-[10px] text-[#233E5D]/70 block mt-0.5">
                   {breakPct}% failure risk
                 </span>
               </div>
 
-              <div className="bg-slate-950 p-3 rounded-xl border border-slate-850">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block mb-1">API Delta</span>
-                <span className="text-base font-bold text-slate-200 font-mono">
+              <div className="bg-[#F5F7FA] p-3 rounded-xl border border-[#DCE7F3]">
+                <span className="text-[10px] uppercase font-bold text-[#233E5D]/75 block mb-1">API Delta</span>
+                <span className="text-base font-bold text-[#14243A] font-mono">
                   {simResult?.features?.version_jump_type === 2
                     ? 'Major'
                     : simResult?.features?.version_jump_type === 1
                     ? 'Minor'
                     : 'Patch'}
                 </span>
-                <span className="text-[10px] text-slate-500 block mt-0.5">
+                <span className="text-[10px] text-[#233E5D]/70 block mt-0.5">
                   {simResult?.features?.version_jump_type === 2 ? 'Breaking change' : 'Backward compat'}
                 </span>
               </div>
 
-              <div className="bg-slate-950 p-3 rounded-xl border border-slate-850">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block mb-1">Code Churn</span>
-                <span className="text-base font-bold text-slate-200 font-mono">
+              <div className="bg-[#F5F7FA] p-3 rounded-xl border border-[#DCE7F3]">
+                <span className="text-[10px] uppercase font-bold text-[#233E5D]/75 block mb-1">Code Churn</span>
+                <span className="text-base font-bold text-[#14243A] font-mono">
                   {simResult?.features?.total_churn !== undefined ? `${simResult.features.total_churn} lines` : 'Low'}
                 </span>
-                <span className="text-[10px] text-slate-500 block mt-0.5">
-                  +{simResult?.features?.patch_lines_added || 1} / -{simResult?.features?.patch_lines_removed || 1}
+                <span className="text-[10px] text-[#233E5D]/70 block mt-0.5">
+                  +{simResult?.features?.lines_added ?? 1} / -{simResult?.features?.lines_deleted ?? 1}
                 </span>
               </div>
 
-              <div className="bg-slate-950 p-3 rounded-xl border border-slate-850">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block mb-1">Toolchain</span>
-                <span className="text-base font-bold text-slate-200 font-mono">
+              <div className="bg-[#F5F7FA] p-3 rounded-xl border border-[#DCE7F3]">
+                <span className="text-[10px] uppercase font-bold text-[#233E5D]/75 block mb-1">Toolchain</span>
+                <span className="text-base font-bold text-[#14243A] font-mono">
                   {simResult?.features?.language_mismatch ? 'Mismatch' : 'Aligned'}
                 </span>
-                <span className="text-[10px] text-slate-500 block mt-0.5">
+                <span className="text-[10px] text-[#233E5D]/70 block mt-0.5">
                   {simResult?.features?.touches_workflow ? 'Workflow edit' : 'Standard file'}
                 </span>
               </div>
@@ -484,7 +484,7 @@ export default function MLStudio() {
 
             {/* Explainable Risk Factors */}
             <div className="space-y-2.5 pt-2">
-              <span className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block">
+              <span className="text-[11px] uppercase font-bold tracking-wider text-[#233E5D] block">
                 Evaluated Repository Factors
               </span>
 
@@ -493,20 +493,20 @@ export default function MLStudio() {
                   {simResult.risk_factors.map((rf, idx) => (
                     <div
                       key={idx}
-                      className="bg-slate-950 p-3 rounded-xl border border-slate-850 flex items-start justify-between gap-3 text-xs"
+                      className="bg-[#F5F7FA] p-3 rounded-xl border border-[#DCE7F3] flex items-start justify-between gap-3 text-xs"
                     >
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-slate-200">{rf.factor}</span>
+                          <span className="font-semibold text-[#14243A]">{rf.factor}</span>
                         </div>
-                        <p className="text-[11px] text-slate-400 leading-relaxed">
+                        <p className="text-[11px] text-[#233E5D] leading-relaxed">
                           {rf.detail}
                         </p>
                       </div>
-                      <span className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded shrink-0 ${
+                      <span className={`font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 border ${
                         rf.impact.includes('+') || rf.impact.includes('Risk')
-                          ? 'bg-slate-900 border border-slate-750 text-indigo-300'
-                          : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                          ? 'bg-[#DCE7F3]/60 border-[#527DA5]/35 text-[#14243A]'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                       }`}>
                         {rf.impact}
                       </span>
@@ -514,57 +514,57 @@ export default function MLStudio() {
                   ))}
                 </div>
               ) : (
-                <div className="text-xs text-slate-500 bg-slate-950 p-3 rounded-lg border border-slate-850">
+                <div className="text-xs text-[#233E5D]/70 bg-[#F5F7FA] p-3 rounded-lg border border-[#DCE7F3]">
                   No abnormal risk factors detected.
                 </div>
               )}
             </div>
 
             {/* Actionable Merge Guidance */}
-            <div className="pt-3 border-t border-slate-850 space-y-2">
-              <span className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block">
+            <div className="pt-3 border-t border-[#DCE7F3] space-y-2">
+              <span className="text-[11px] uppercase font-bold tracking-wider text-[#233E5D] block">
                 Actionable Merge Guidance
               </span>
 
-              <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-850 space-y-2 text-xs">
+              <div className="bg-[#F5F7FA] p-3.5 rounded-xl border border-[#DCE7F3] space-y-2 text-xs">
                 {isLowRisk ? (
                   <>
-                    <div className="flex items-center gap-2 text-emerald-300">
+                    <div className="flex items-center gap-2 text-emerald-700 font-medium">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                       <span>Patch adheres to semantic versioning; zero breaking API signatures detected.</span>
                     </div>
-                    <div className="flex items-center gap-2 text-slate-300">
-                      <ShieldCheck className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                    <div className="flex items-center gap-2 text-[#233E5D]">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#527DA5] shrink-0" />
                       <span>Safe to submit and squash-merge automatically through GitHub PR.</span>
                     </div>
-                    <div className="flex items-center gap-2 text-slate-400">
-                      <Terminal className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <div className="flex items-center gap-2 text-[#233E5D]/80">
+                      <Terminal className="w-3.5 h-3.5 text-[#527DA5] shrink-0" />
                       <span>Existing test harness (pytest / npm test) expected to pass cleanly.</span>
                     </div>
                   </>
                 ) : isModerateRisk ? (
                   <>
-                    <div className="flex items-center gap-2 text-yellow-300">
+                    <div className="flex items-center gap-2 text-amber-800 font-medium">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                       <span>Moderate code delta: lockfile regeneration recommended after applying patch.</span>
                     </div>
-                    <div className="flex items-center gap-2 text-slate-300">
-                      <GitPullRequest className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                    <div className="flex items-center gap-2 text-[#233E5D]">
+                      <GitPullRequest className="w-3.5 h-3.5 text-[#527DA5] shrink-0" />
                       <span>Submit as draft pull request to verify CI build matrix before merging.</span>
                     </div>
                   </>
                 ) : (
                   <>
-                    <div className="flex items-center gap-2 text-red-300">
+                    <div className="flex items-center gap-2 text-red-700 font-medium">
                       <XCircle className="w-3.5 h-3.5 shrink-0" />
                       <span>High probability of CI failure: major version bump introduces breaking changes.</span>
                     </div>
-                    <div className="flex items-center gap-2 text-slate-300">
-                      <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <div className="flex items-center gap-2 text-[#233E5D]">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                       <span>Audit deprecated function calls in project codebase before committing upgrade.</span>
                     </div>
-                    <div className="flex items-center gap-2 text-slate-400">
-                      <Terminal className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <div className="flex items-center gap-2 text-[#233E5D]/80">
+                      <Terminal className="w-3.5 h-3.5 text-[#527DA5] shrink-0" />
                       <span>Run isolated sandbox verification with test suite prior to branch merge.</span>
                     </div>
                   </>
