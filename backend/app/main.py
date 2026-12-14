@@ -1269,6 +1269,16 @@ def apply_fix(
                             original_block = None
                             break
 
+                if not github_token:
+                    from app.github_app import get_installation_token_for_repo
+                    github_token = get_installation_token_for_repo(owner, repo)
+                if not github_token:
+                    conn.close()
+                    raise HTTPException(
+                        status_code=400,
+                        detail="GitHub App is not installed on this repository and no PAT was provided.",
+                    )
+
                 headers = {
                     "Authorization": f"token {github_token}",
                     "Accept": "application/vnd.github.v3+json"
@@ -2668,8 +2678,6 @@ def push_workflow_pr(
     current_user: dict = Depends(verify_token),
 ):
     github_token = extract_github_pat(x_github_token)
-    if not github_token:
-        raise HTTPException(status_code=400, detail="GitHub Personal Access Token is required in Settings.")
 
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -2684,6 +2692,12 @@ def push_workflow_pr(
     if len(parts) < 2:
         raise HTTPException(status_code=400, detail="Invalid GitHub repository URL.")
     owner, repo = parts[0], parts[1]
+
+    if not github_token:
+        from app.github_app import get_installation_token_for_repo
+        github_token = get_installation_token_for_repo(owner, repo)
+    if not github_token:
+        raise HTTPException(status_code=400, detail="GitHub App is not installed on this repo and no PAT was provided.")
 
     headers = {
         "Authorization": f"token {github_token}",
@@ -2741,8 +2755,127 @@ def push_workflow_pr(
         )
         if pr_resp.status_code in (200, 201):
             pr_data = pr_resp.json()
+            from app.governance import record_audit_log
+            record_audit_log(
+                user_id=current_user.get("user_id"),
+                username=current_user.get("sub") or current_user.get("username"),
+                action="WORKFLOW_PR_CREATED",
+                resource=file_path,
+                details={"scan_id": scan_id, "pr_number": pr_data.get("number"), "pr_url": pr_data.get("html_url")},
+            )
             return {"pr_url": pr_data.get("html_url"), "pr_number": pr_data.get("number")}
+        if pr_resp.status_code == 422:
+            existing_prs = client.get(
+                f"https://api.github.com/repos/{owner}/{repo}/pulls?head={owner}:{branch_name}&state=open",
+                headers=headers,
+                timeout=10.0,
+            )
+            if existing_prs.status_code == 200 and existing_prs.json():
+                pr_data = existing_prs.json()[0]
+                return {"pr_url": pr_data.get("html_url"), "pr_number": pr_data.get("number")}
         raise HTTPException(status_code=400, detail=f"Workflow committed to {branch_name}, but PR creation returned: {pr_resp.text}")
+
+
+class WorkspaceCreateRequest(BaseModel):
+    name: str
+    slug: str
+
+
+class SSOConfigRequest(BaseModel):
+    org_id: int = 1
+    provider: str = "oidc"  # "oidc" | "saml"
+    issuer_url: str
+    client_id: str
+
+
+@app.get("/api/governance/workspaces")
+def get_workspaces(current_user: dict = Depends(verify_token)):
+    from app.governance import init_governance_tables, _get_conn, get_user_role
+    init_governance_tables()
+    conn = _get_conn()
+    cur = conn.cursor()
+    cur.execute("SELECT id, name, slug, created_at FROM organizations ORDER BY id ASC")
+    orgs = [dict(r) for r in cur.fetchall()]
+    conn.close()
+    for o in orgs:
+        o["role"] = get_user_role(current_user["user_id"], o["id"])
+    return {"workspaces": orgs}
+
+
+@app.post("/api/governance/workspaces")
+def create_workspace(req: WorkspaceCreateRequest, current_user: dict = Depends(verify_token)):
+    from app.governance import init_governance_tables, _get_conn, record_audit_log
+    from datetime import datetime, timezone
+    init_governance_tables()
+    conn = _get_conn()
+    cur = conn.cursor()
+    now = datetime.now(timezone.utc).isoformat()
+    try:
+        cur.execute("INSERT INTO organizations (name, slug, created_at) VALUES (?, ?, ?)", (req.name.strip(), req.slug.strip().lower(), now))
+        org_id = cur.lastrowid
+        cur.execute("INSERT INTO org_memberships (org_id, user_id, role, created_at) VALUES (?, ?, 'Admin', ?)", (org_id, current_user["user_id"], now))
+        conn.commit()
+    except Exception as exc:
+        conn.close()
+        raise HTTPException(status_code=400, detail=f"Could not create workspace: {exc}")
+    conn.close()
+    record_audit_log(current_user["user_id"], current_user.get("sub"), "WORKSPACE_CREATED", req.slug, {"org_id": org_id}, org_id=org_id)
+    return {"id": org_id, "name": req.name.strip(), "slug": req.slug.strip().lower(), "role": "Admin"}
+
+
+@app.post("/api/governance/sso")
+def configure_sso(req: SSOConfigRequest, current_user: dict = Depends(verify_token)):
+    from app.governance import init_governance_tables, _get_conn, require_role, record_audit_log
+    from datetime import datetime, timezone
+    require_role(current_user["user_id"], ("Admin",), org_id=req.org_id)
+    init_governance_tables()
+    conn = _get_conn()
+    cur = conn.cursor()
+    now = datetime.now(timezone.utc).isoformat()
+    cur.execute(
+        """
+        INSERT INTO sso_configs (org_id, provider, issuer_url, client_id, enabled, updated_at)
+        VALUES (?, ?, ?, ?, 1, ?)
+        ON CONFLICT(org_id) DO UPDATE SET
+            provider=excluded.provider,
+            issuer_url=excluded.issuer_url,
+            client_id=excluded.client_id,
+            updated_at=excluded.updated_at
+        """,
+        (req.org_id, req.provider.lower(), req.issuer_url.strip(), req.client_id.strip(), now),
+    )
+    conn.commit()
+    conn.close()
+    record_audit_log(current_user["user_id"], current_user.get("sub"), "SSO_CONFIGURED", f"org:{req.org_id}", {"provider": req.provider}, org_id=req.org_id)
+    return {"status": "configured", "org_id": req.org_id, "provider": req.provider.lower()}
+
+
+@app.get("/api/governance/audit-logs")
+def get_audit_logs(org_id: int = 1, limit: int = 100, current_user: dict = Depends(verify_token)):
+    from app.governance import require_role, list_audit_logs
+    require_role(current_user["user_id"], ("Admin", "Security Lead"), org_id=org_id)
+    return {"audit_logs": list_audit_logs(org_id=org_id, limit=limit)}
+
+
+@app.get("/api/github-app/status")
+def github_app_status(current_user: dict = Depends(verify_token)):
+    from app.github_app import get_github_app_status
+    return get_github_app_status()
+
+
+@app.post("/api/webhooks/github")
+async def github_webhook(
+    request: Request,
+    x_github_event: str = Header("ping", alias="X-GitHub-Event"),
+    x_hub_signature_256: str = Header("", alias="X-Hub-Signature-256"),
+):
+    from app.github_app import verify_github_webhook_signature, handle_pull_request_webhook
+    body = await request.body()
+    secret = os.getenv("GITHUB_WEBHOOK_SECRET", "").strip()
+    if not verify_github_webhook_signature(body, x_hub_signature_256, secret):
+        raise HTTPException(status_code=401, detail="Invalid GitHub webhook signature.")
+    payload = json.loads(body.decode("utf-8") or "{}")
+    return handle_pull_request_webhook(x_github_event, payload)
 
 
 if __name__ == "__main__":

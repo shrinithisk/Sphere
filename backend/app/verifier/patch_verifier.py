@@ -83,6 +83,9 @@ class PatchVerificationReport:
     regression_validation: StageResult
     security_validation: StageResult
     decision: str  # "pass" | "needs_review" | "reject"
+    merge_recommendation: str = "review_required"  # "safe_to_merge" | "review_required" | "do_not_merge"
+    sandbox_mode: str = "none"
+    ml_ci_pass_probability: Optional[float] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -94,6 +97,9 @@ class PatchVerificationReport:
             "regression_validation": asdict(self.regression_validation),
             "security_validation": asdict(self.security_validation),
             "decision": self.decision,
+            "merge_recommendation": self.merge_recommendation,
+            "sandbox_mode": self.sandbox_mode,
+            "ml_ci_pass_probability": self.ml_ci_pass_probability,
         }
 
 
@@ -106,6 +112,8 @@ def verify_patch_content(
     patched_block: str,
     test_passed: Optional[bool] = None,
     test_detail: str = "No automated test suite executed in-process.",
+    sandbox_mode: str = "none",
+    ml_ci_pass_probability: Optional[float] = None,
 ) -> PatchVerificationReport:
     """
     6-Stage Patch Verification Engine:
@@ -175,6 +183,13 @@ def verify_patch_content(
     else:
         decision = "pass"
 
+    if decision == "reject":
+        merge_rec = "do_not_merge"
+    elif test_passed is True and (ml_ci_pass_probability is None or ml_ci_pass_probability >= 0.7):
+        merge_rec = "safe_to_merge"
+    else:
+        merge_rec = "review_required"
+
     return PatchVerificationReport(
         strategy=strategy,
         patch_integrity=integrity,
@@ -184,4 +199,7 @@ def verify_patch_content(
         regression_validation=regression,
         security_validation=security,
         decision=decision,
+        merge_recommendation=merge_rec,
+        sandbox_mode=sandbox_mode,
+        ml_ci_pass_probability=ml_ci_pass_probability,
     )

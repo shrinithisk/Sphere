@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+from app.reachability import classify_finding_reachability
+
 
 def build_attack_surface_graph(
     scan_data: Optional[Dict[str, Any]] = None,
@@ -89,6 +91,7 @@ def build_attack_surface_graph(
             for f in flist[:5]:
                 vuln_id = f"vuln:{f.get('_index')}"
                 title = f.get("cve") if f.get("cve") and f.get("cve") != "N/A" else (f.get("rule_id") or f.get("type") or "Finding")
+                reach = classify_finding_reachability(f)
                 add_node(
                     vuln_id,
                     str(title)[:42],
@@ -105,6 +108,8 @@ def build_attack_surface_graph(
                         "fixed": bool(f.get("fixed")),
                         "pr_url": f.get("pr_url"),
                         "remediation": f.get("fix_suggestion") or f.get("recommendation") or "",
+                        "reachability": reach["reachability"],
+                        "reachable_reason": reach["reachable_reason"],
                     },
                 )
                 edges.append({

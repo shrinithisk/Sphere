@@ -637,6 +637,14 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
   const [attackSurfaceData, setAttackSurfaceData] = useState(null);
   const [attackSurfaceLoading, setAttackSurfaceLoading] = useState(false);
   const [selectedReportMode, setSelectedReportMode] = useState('repo'); // 'repo' | 'web'
+  const [githubAppConfigured, setGithubAppConfigured] = useState(false);
+  const [workflowPrBanner, setWorkflowPrBanner] = useState(null);
+
+  useEffect(() => {
+    axios.get(`${API_BASE_URL}/api/github-app/status`, { headers })
+      .then((res) => setGithubAppConfigured(Boolean(res.data?.configured)))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (activeTab !== 'attack-surface' || !activeScan?.id) return;
@@ -681,7 +689,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
 
   const applySecurityFix = async (originalIndex) => {
     if (!activeScan) return;
-    if (!githubToken || !githubToken.trim()) {
+    if (!githubAppConfigured && (!githubToken || !githubToken.trim())) {
       alert("Please provide your GitHub Personal Access Token in the top bar or Settings first to commit codebase fixes!");
       return;
     }
@@ -1592,7 +1600,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                           onClick={() => setActiveTab('audit')}
                           className="text-xs font-semibold text-[#527DA5] hover:text-[#233E5D] flex items-center gap-1 cursor-pointer"
                         >
-                          View all {allFindings.length} findings <ChevronRight className="w-3.5 h-3.5" />
+                          View all → ({allFindings.length})
                         </button>
                       </div>
                       <div className="overflow-x-auto">
@@ -2504,6 +2512,40 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                   Automated GitHub Actions workflow recommendations validated against repository structure and scanner findings.
                 </p>
               </div>
+              {workflowPrBanner && (
+                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-xs font-bold text-[#14243A]">
+                        Pull Request #{workflowPrBanner.pr_number} Created
+                      </div>
+                      <div className="text-[11px] text-[#233E5D]/80 mt-0.5">
+                        Committed <code className="px-1 rounded bg-white border border-emerald-200 font-mono">{workflowPrBanner.filename}</code> on a dedicated feature branch.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <a
+                      href={workflowPrBanner.pr_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      View Pull Request
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setWorkflowPrBanner(null)}
+                      className="p-1.5 text-[#233E5D]/60 hover:text-[#14243A] cursor-pointer"
+                      title="Dismiss"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
               {!activeScan ? (
                 <div className="py-10 text-center text-xs text-[#233E5D]/75">
                   Scan a GitHub repository or ZIP archive first to analyze its CI/CD workflow requirements.
@@ -2522,7 +2564,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                             <button
                               type="button"
                               onClick={async () => {
-                                if (!githubToken || !githubToken.trim()) {
+                                if (!githubAppConfigured && (!githubToken || !githubToken.trim())) {
                                   alert('Please save your GitHub PAT in Settings first.');
                                   return;
                                 }
@@ -2530,9 +2572,13 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                                   const res = await axios.post(
                                     `${API_BASE_URL}/api/scans/${activeScan.id}/push-workflow`,
                                     { filename: wf.filename || '.github/workflows/security.yml', content: wf.content },
-                                    { headers: { ...headers, 'X-GitHub-Token': githubToken.trim() } }
+                                    { headers: { ...headers, ...(githubToken?.trim() ? { 'X-GitHub-Token': githubToken.trim() } : {}) } }
                                   );
-                                  alert(`Workflow PR #${res.data.pr_number} created: ${res.data.pr_url}`);
+                                  setWorkflowPrBanner({
+                                    pr_number: res.data.pr_number,
+                                    pr_url: res.data.pr_url,
+                                    filename: wf.filename || '.github/workflows/security.yml',
+                                  });
                                 } catch (err) {
                                   alert(err.response?.data?.detail || err.message || 'Failed to push workflow PR.');
                                 }
@@ -2776,6 +2822,122 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                     </div>
                   )}
 
+                  {/* Cybersecurity Visual Analytics (First) */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
+                    <div className="p-5 bg-[#F8FAFD] border border-[#DCE7F3] rounded-xl space-y-3">
+                      <div className="text-xs font-bold text-[#14243A]">Severity Distribution</div>
+                      {(() => {
+                        const sevs = ['Critical', 'High', 'Medium', 'Low'];
+                        const colors = { Critical: 'bg-red-500', High: 'bg-orange-500', Medium: 'bg-amber-500', Low: 'bg-sky-500' };
+                        const counts = sevs.map((s) => ({
+                          name: s,
+                          count: (webScanResult.findings || []).filter((f) => f.severity === s).length,
+                        }));
+                        const maxC = Math.max(1, ...counts.map((c) => c.count));
+                        return (
+                          <div className="space-y-2.5">
+                            {counts.map((c) => (
+                              <div key={c.name} className="flex items-center gap-3 text-xs">
+                                <span className="w-16 font-semibold text-[#233E5D]">{c.name}</span>
+                                <div className="flex-1 h-2.5 bg-white rounded-full overflow-hidden border border-[#DCE7F3]">
+                                  <div
+                                    className={`h-full ${colors[c.name]}`}
+                                    style={{ width: `${Math.round((c.count / maxC) * 100)}%` }}
+                                  />
+                                </div>
+                                <span className="w-6 text-right font-mono font-bold text-[#14243A]">{c.count}</span>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    <div className="p-5 bg-[#F8FAFD] border border-[#DCE7F3] rounded-xl space-y-3">
+                      <div className="text-xs font-bold text-[#14243A]">Security Control Coverage</div>
+                      {(() => {
+                        const cats = ['SSL/TLS', 'Security Headers', 'CORS', 'Information Disclosure', 'Sensitive Exposure'];
+                        return (
+                          <div className="space-y-2">
+                            {cats.map((cat) => {
+                              const hits = (webScanResult.findings || []).filter((f) => f.category === cat).length;
+                              return (
+                                <div key={cat} className="flex items-center justify-between text-xs py-1 border-b border-[#DCE7F3]/60 last:border-0">
+                                  <span className="text-[#233E5D] font-medium">{cat}</span>
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                    hits === 0
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                  }`}>
+                                    {hits === 0 ? 'Passed' : `${hits} Finding${hits > 1 ? 's' : ''}`}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </div>
+
+                  {/* Web Vulnerability Intelligence Graph (Radial / Node-Edge SVG) */}
+                  <div className="p-5 bg-[#0F172A] border border-[#1E293B] rounded-xl space-y-3 overflow-x-auto">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs font-bold text-white flex items-center gap-2">
+                        <Share2 className="w-4 h-4 text-sky-400" />
+                        Web Vulnerability Intelligence Graph
+                      </div>
+                      <span className="text-[10px] font-mono text-slate-400">
+                        {webScanResult.hostname} · {(webScanResult.findings || []).length} findings mapped
+                      </span>
+                    </div>
+                    {(() => {
+                      const findings = (webScanResult.findings || []).slice(0, 6);
+                      const cx = 360;
+                      const cy = Math.max(150, findings.length * 28 + 40);
+                      const svgH = cy * 2;
+                      const sevStroke = { Critical: '#ef4444', High: '#f97316', Medium: '#f59e0b', Low: '#38bdf8' };
+                      const leftNodes = [
+                        { label: `HTTP ${webScanResult.status_code}`, sub: 'Status' },
+                        { label: webScanResult.tls?.valid ? webScanResult.tls.protocol : 'No TLS', sub: 'Transport' },
+                        { label: `${webScanResult.assets?.endpoints?.length || 0} Endpoints`, sub: 'Surface' },
+                      ];
+                      return (
+                        <svg width="740" height={svgH} className="mx-auto block">
+                          {leftNodes.map((ln, i) => {
+                            const lx = 110;
+                            const ly = cy + (i - 1) * 76;
+                            return (
+                              <g key={i}>
+                                <path d={`M ${lx + 24} ${ly} C ${lx + 110} ${ly}, ${cx - 110} ${cy}, ${cx - 28} ${cy}`} fill="none" stroke="#334155" strokeWidth="1.5" />
+                                <circle cx={lx} cy={ly} r="20" fill="#1E293B" stroke="#38BDF8" strokeWidth="2" />
+                                <text x={lx} y={ly + 3} textAnchor="middle" fill="#E2E8F0" fontSize="9" fontWeight="bold">{ln.sub}</text>
+                                <text x={lx} y={ly + 34} textAnchor="middle" fill="#94A3B8" fontSize="10">{ln.label}</text>
+                              </g>
+                            );
+                          })}
+                          {findings.map((wf, i) => {
+                            const rx = 610;
+                            const ry = 48 + i * ((svgH - 96) / Math.max(1, findings.length - 1 || 1));
+                            const stroke = sevStroke[wf.severity] || '#38bdf8';
+                            return (
+                              <g key={i}>
+                                <path d={`M ${cx + 28} ${cy} C ${cx + 120} ${cy}, ${rx - 120} ${ry}, ${rx - 24} ${ry}`} fill="none" stroke={stroke} strokeOpacity="0.55" strokeWidth="1.6" />
+                                <circle cx={rx} cy={ry} r="18" fill="#1E293B" stroke={stroke} strokeWidth="2.2" />
+                                <text x={rx} y={ry + 3} textAnchor="middle" fill="#F8FAFC" fontSize="8" fontWeight="bold">{wf.severity.toUpperCase()}</text>
+                                <text x={rx + 28} y={ry + 3} textAnchor="start" fill="#CBD5E1" fontSize="10">{String(wf.title).slice(0, 26)}</text>
+                              </g>
+                            );
+                          })}
+                          <circle cx={cx} cy={cy} r="28" fill="#1E293B" stroke="#60A5FA" strokeWidth="3" />
+                          <text x={cx} y={cy + 3} textAnchor="middle" fill="#FFFFFF" fontSize="10" fontWeight="bold">TARGET</text>
+                          <text x={cx} y={cy + 44} textAnchor="middle" fill="#E2E8F0" fontSize="11" fontWeight="bold">{webScanResult.hostname}</text>
+                        </svg>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Web Vulnerability Findings (Below Graphs) */}
                   <div className="space-y-3">
                     <div className="text-xs font-bold text-[#14243A]">Web Vulnerability Findings ({webScanResult.findings?.length || 0})</div>
                     {(webScanResult.findings || []).map((wf, idx) => (
@@ -2787,7 +2949,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                           </div>
                           {renderSeverityPill(wf.severity)}
                         </div>
-                        <div className="text-[11px] font-mono bg-[#F8FAFD] border border-[#DCE7F3] rounded-lg p-2 text-[#233E5D]">
+                        <div className="text-[11px] font-mono bg-[#F8FAFD] border border-[#DCE7F3] rounded-lg p-2 text-[#233E5D] break-all">
                           Evidence: {wf.evidence}
                         </div>
                         <div className="text-xs text-[#233E5D]">

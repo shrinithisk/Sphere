@@ -36,19 +36,26 @@ export default function AttackSurfaceGraph({
 }) {
   const [selectedNodeId, setSelectedNodeId] = useState(null);
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'open' | 'resolved'
+  const [reachableOnly, setReachableOnly] = useState(false);
   const [zoom, setZoom] = useState(1);
 
   const nodes = graphData?.nodes || [];
   const edges = graphData?.edges || [];
 
   const filteredNodes = useMemo(() => {
-    if (statusFilter === 'all') return nodes;
     return nodes.filter((n) => {
       if (n.type !== 'vulnerability') return true;
-      const isFixed = Boolean(n.details?.fixed);
-      return statusFilter === 'resolved' ? isFixed : !isFixed;
+      if (statusFilter !== 'all') {
+        const isFixed = Boolean(n.details?.fixed);
+        if (statusFilter === 'resolved' && !isFixed) return false;
+        if (statusFilter === 'open' && isFixed) return false;
+      }
+      if (reachableOnly && n.details?.reachability === 'unreachable') {
+        return false;
+      }
+      return true;
     });
-  }, [nodes, statusFilter]);
+  }, [nodes, statusFilter, reachableOnly]);
 
   const filteredNodeIds = useMemo(
     () => new Set(filteredNodes.map((n) => n.id)),
@@ -148,6 +155,18 @@ export default function AttackSurfaceGraph({
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => setReachableOnly((r) => !r)}
+            className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+              reachableOnly
+                ? 'bg-emerald-600 text-white border-emerald-600'
+                : 'bg-white text-[#233E5D] border-[#DCE7F3] hover:bg-[#F5F7FA]'
+            }`}
+            title="Hide unreachable test/unused findings"
+          >
+            {reachableOnly ? 'Reachable Only: ON' : 'Reachable Only'}
+          </button>
         </div>
 
         <div className="flex items-center gap-2 text-[11px] text-[#233E5D]">
@@ -338,7 +357,29 @@ export default function AttackSurfaceGraph({
                     </span>
                   </div>
                 )}
+
+                {selectedNode.details?.reachability && (
+                  <div className="flex justify-between items-center py-1 border-b border-[#DCE7F3]/50">
+                    <span className="text-[#233E5D]/70">Reachability</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${
+                      selectedNode.details.reachability === 'reachable'
+                        ? 'bg-red-50 text-red-700 border border-red-200'
+                        : selectedNode.details.reachability === 'unreachable'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-slate-50 text-slate-700 border border-slate-200'
+                    }`}>
+                      {selectedNode.details.reachability}
+                    </span>
+                  </div>
+                )}
               </div>
+
+              {selectedNode.details?.reachable_reason && (
+                <div className="text-[11px] text-[#233E5D]/80 bg-[#F5F7FA] border border-[#DCE7F3] rounded-lg px-3 py-2">
+                  <span className="font-semibold text-[#14243A]">Exploitability: </span>
+                  {selectedNode.details.reachable_reason}
+                </div>
+              )}
 
               {selectedNode.details?.description && (
                 <div className="p-3 bg-[#F8FAFD] border border-[#DCE7F3] rounded-lg text-xs text-[#233E5D] leading-relaxed">

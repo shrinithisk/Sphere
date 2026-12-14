@@ -109,3 +109,35 @@ def test_verify_patch_content_passes_and_rejects_prose():
     )
     assert bad_report.decision == "reject"
     assert bad_report.patch_integrity.status == "failed"
+    assert bad_report.merge_recommendation == "do_not_merge"
+
+
+def test_ephemeral_sandbox_and_merge_recommendation(tmp_path):
+    from app.verifier.ephemeral_sandbox import run_ephemeral_sandbox
+
+    tests_dir = tmp_path / "tests"
+    tests_dir.mkdir()
+    (tmp_path / "app.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+    (tests_dir / "test_app.py").write_text("from app import add\ndef test_add():\n    assert add(1, 2) == 3\n", encoding="utf-8")
+
+    sb = run_ephemeral_sandbox(
+        repo_dir=str(tmp_path),
+        rel_file="app.py",
+        patched_content="def add(a, b):\n    return a + b\n",
+    )
+    assert sb["executed"] is True
+    assert sb["passed"] is True
+
+    rep = verify_patch_content(
+        finding={"tool": "semgrep", "rule_id": "tainted-sql-string", "file": "app.py"},
+        file_path="app.py",
+        original_file_content="x = 1\n",
+        patched_file_content="x = 2\n",
+        original_block="x = 1",
+        patched_block="x = 2",
+        test_passed=sb["passed"],
+        test_detail=sb["detail"],
+        sandbox_mode=sb["sandbox_mode"],
+        ml_ci_pass_probability=0.92,
+    )
+    assert rep.merge_recommendation == "safe_to_merge"
