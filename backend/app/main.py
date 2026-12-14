@@ -1520,10 +1520,11 @@ def apply_fix(
                         findings[idx]["branch_name"] = new_branch
                         print(f"PR Successfully created: {pr_url} (#{pr_number})")
                     else:
-                        print(f"GitHub PR creation failed ({pr_resp.status_code}). Using compare URL fallback.")
-                        pr_url = f"https://github.com/{owner}/{repo}/compare/{default_branch}...{new_branch}?expand=1"
-                        findings[idx]["pr_url"] = pr_url
-                        findings[idx]["branch_name"] = new_branch
+                        conn.close()
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"GitHub PR creation failed ({pr_resp.status_code}): {pr_resp.text}",
+                        )
         except HTTPException:
             raise
         except Exception as ex:
