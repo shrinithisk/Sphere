@@ -2371,6 +2371,20 @@ def get_local_chatbot_response(
 ) -> str:
     q = question.lower()
 
+    if any(k in q for k in ("web scan", "web scanning", "website", "web app", "security header", "csp", "hsts", "x-frame-options", "referrer-policy", "cors", "tls", "ssl")):
+        return (
+            "🌐 **Web Application Vulnerability Remediation Guide**\n\n"
+            "Unlike repository code, live websites are fixed at the **web server / reverse proxy** layer (Nginx, Apache, Cloudflare, or Express/FastAPI middleware):\n\n"
+            "1. **Missing Security Headers (`CSP`, `HSTS`, `X-Frame-Options`, `Referrer-Policy`)**:\n"
+            "   - Add `Content-Security-Policy: default-src 'self'` to block XSS.\n"
+            "   - Add `Strict-Transport-Security: max-age=31536000; includeSubDomains` to enforce HTTPS.\n"
+            "   - Add `X-Frame-Options: DENY` and `Referrer-Policy: strict-origin-when-cross-origin`.\n"
+            "2. **SSL/TLS Weaknesses**: Enforce **TLS 1.2 / TLS 1.3** only, disable TLS 1.0/1.1, and redirect all HTTP traffic to HTTPS.\n"
+            "3. **Information Disclosure (`Server`, `X-Powered-By`)**: Strip server version banners (`server_tokens off;` in Nginx, `app.disable('x-powered-by')` in Express).\n"
+            "4. **Overly Permissive CORS**: Replace `Access-Control-Allow-Origin: *` with an explicit allowlist of trusted origins.\n"
+            "5. **Sensitive File / Directory Exposure (`/.env`, `/.git/config`)**: Block dotfile access in your reverse proxy and disable directory auto-indexing (`autoindex off;`)."
+        )
+
     if verification_data:
         reverted = verification_data.get("reverted_fixes", [])
         prs = verification_data.get("published_prs", [])
