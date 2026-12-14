@@ -1638,9 +1638,21 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                                   </td>
                                   <td className="py-3 px-4 text-right">
                                     {f.fixed ? (
-                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#DCE7F3]/60 text-[#233E5D] border border-[#527DA5]/30">
-                                        PR Open →
-                                      </span>
+                                      f.pr_url ? (
+                                        <a
+                                          href={f.pr_url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          onClick={(e) => e.stopPropagation()}
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#DCE7F3]/60 hover:bg-[#DCE7F3] text-[#233E5D] border border-[#527DA5]/30"
+                                        >
+                                          PR Open →
+                                        </a>
+                                      ) : (
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#DCE7F3]/60 text-[#233E5D] border border-[#527DA5]/30">
+                                          PR Open →
+                                        </span>
+                                      )
                                     ) : f.is_ignored ? (
                                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F5F7FA] text-[#233E5D] border border-[#DCE7F3]">
                                         Ignored
