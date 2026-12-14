@@ -689,7 +689,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
 
   const applySecurityFix = async (originalIndex) => {
     if (!activeScan) return;
-    if (!githubAppConfigured && (!githubToken || !githubToken.trim())) {
+    if (!githubToken || !githubToken.trim()) {
       alert("Please provide your GitHub Personal Access Token in the top bar or Settings first to commit codebase fixes!");
       return;
     }
@@ -2596,7 +2596,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                             <button
                               type="button"
                               onClick={async () => {
-                                if (!githubAppConfigured && (!githubToken || !githubToken.trim())) {
+                                if (!githubToken || !githubToken.trim()) {
                                   alert('Please save your GitHub PAT in Settings first.');
                                   return;
                                 }

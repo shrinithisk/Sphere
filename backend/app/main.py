@@ -1270,13 +1270,10 @@ def apply_fix(
                             break
 
                 if not github_token:
-                    from app.github_app import get_installation_token_for_repo
-                    github_token = get_installation_token_for_repo(owner, repo)
-                if not github_token:
                     conn.close()
                     raise HTTPException(
                         status_code=400,
-                        detail="GitHub App is not installed on this repository and no PAT was provided.",
+                        detail="GitHub Personal Access Token is required.",
                     )
 
                 headers = {
@@ -2695,10 +2692,7 @@ def push_workflow_pr(
     owner, repo = parts[0], parts[1]
 
     if not github_token:
-        from app.github_app import get_installation_token_for_repo
-        github_token = get_installation_token_for_repo(owner, repo)
-    if not github_token:
-        raise HTTPException(status_code=400, detail="GitHub App is not installed on this repo and no PAT was provided.")
+        raise HTTPException(status_code=400, detail="GitHub Personal Access Token is required in Settings.")
 
     headers = {
         "Authorization": f"token {github_token}",
