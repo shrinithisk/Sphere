@@ -2043,7 +2043,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                                               )}
                                               {finding.fixed ? (
                                                 <>
-                                                  {finding.pr_url && (
+                                                  {finding.pr_url ? (
                                                     <a
                                                       href={finding.pr_url}
                                                       target="_blank"
@@ -2053,7 +2053,17 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                                                       <ExternalLink className="w-3.5 h-3.5" />
                                                       View Pull Request #{finding.pr_number || ''}
                                                     </a>
-                                                  )}
+                                                  ) : activeScan?.repo_url ? (
+                                                    <a
+                                                      href={`${activeScan.repo_url.replace(/\.git$/, '')}/pulls`}
+                                                      target="_blank"
+                                                      rel="noopener noreferrer"
+                                                      className="w-full py-2 px-3 bg-[#527DA5] hover:bg-[#233E5D] text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                                                    >
+                                                      <ExternalLink className="w-3.5 h-3.5" />
+                                                      View Pull Requests on GitHub
+                                                    </a>
+                                                  ) : null}
                                                   {finding.pr_number && (
                                                     finding.pr_merged || prMergeStatus[finding.pr_number]?.merged ? (
                                                       <div className="flex items-center gap-1.5 py-1.5 px-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-xs font-semibold justify-center">
