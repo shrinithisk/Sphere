@@ -1638,7 +1638,7 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                                   </td>
                                   <td className="py-3 px-4 text-right">
                                     {f.fixed ? (
-                                      f.pr_url ? (
+                                      f.pr_url && String(f.pr_url).startsWith('http') ? (
                                         <a
                                           href={f.pr_url}
                                           target="_blank"
