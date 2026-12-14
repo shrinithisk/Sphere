@@ -1834,14 +1834,24 @@ export default function Dashboard({ username, onLogout, theme, setTheme }) {
                                       <div className="inline-flex flex-col items-end gap-1">
                                         {finding.fixed ? (
                                           <>
-                                            <a
-                                              href={finding.pr_url || '#'}
-                                              target="_blank"
-                                              rel="noopener noreferrer"
-                                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#DCE7F3]/60 text-[#14243A] border border-[#527DA5]/30 hover:bg-[#DCE7F3] transition-colors"
-                                            >
-                                              PR Open →
-                                            </a>
+                                            {finding.pr_url && String(finding.pr_url).startsWith('http') ? (
+                                              <a
+                                                href={finding.pr_url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#DCE7F3]/60 hover:bg-[#DCE7F3] text-[#233E5D] border border-[#527DA5]/30 transition-colors"
+                                              >
+                                                PR Open →
+                                              </a>
+                                            ) : (
+                                              <button
+                                                type="button"
+                                                onClick={() => toggleExpandFinding(idx)}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#DCE7F3]/60 text-[#233E5D] border border-[#527DA5]/30 cursor-pointer"
+                                              >
+                                                PR Open →
+                                              </button>
+                                            )}
                                             <GitHubBranchStatus
                                               repoUrl={activeScan?.repo_url}
                                               branchName={finding.branch_name}
