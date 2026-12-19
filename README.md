@@ -1,575 +1,104 @@
 <div align="center">
 
-# 🛡️ Sphere
+# Sphere AI
 
-### Agentic AI-Powered DevSecOps Security Engineer
+**Intelligent Application Security Intelligence & Test-Verified Automated Remediation Platform**
 
-Sphere is an intelligent DevSecOps platform that automatically audits GitHub repositories, detects security vulnerabilities, analyzes CI/CD workflows, generates secure GitHub Actions pipelines, and provides AI-powered remediation recommendations.
+[![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/Frontend-React%20%2B%20Vite-61DAFB?style=flat-square&logo=react&logoColor=black)](https://vitejs.dev/)
+[![LangGraph](https://img.shields.io/badge/Agents-LangGraph-1C3C3C?style=flat-square)](https://langchain-ai.github.io/langgraph/)
+[![Tests](https://img.shields.io/badge/Verification-17%2F17%20Passing-22C55E?style=flat-square)](#testing--verification)
 
----
+*Discover → Assess → Correlate → Prioritize → Investigate → Remediate → Verify*
 
-### 🌐 Live Demo
-
-**https://secureflow-ai-pksf.vercel.app/**
+![Sphere AI Walkthrough](demo/sphere-demo.gif)
 
 </div>
 
 ---
 
-#  Overview
+## Overview
 
-Modern software projects heavily rely on open-source libraries, Docker containers, and GitHub Actions workflows. While existing security tools can detect vulnerabilities, developers are often required to manually interpret reports, understand security risks, and implement fixes.
+**Sphere AI** is a full-stack DevSecOps and Application Security platform that unifies **white-box repository auditing** (SAST, SCA, secrets, containers, CI/CD) with **SSRF-safe black-box web application assessment**, **reachability-filtered Attack Surface Intelligence**, and **test-verified automated Pull Request remediation**.
 
-**Sphere** simplifies this process by combining multiple open-source security scanners with a **LangGraph-based Multi-Agent AI System** that automatically:
-
-- Detects vulnerabilities
-- Calculates repository health
-- Explains security risks
-- Generates secure GitHub Actions workflows
-- Suggests dependency upgrades
-- Produces code remediations
-- Provides an AI Security Assistant
+Unlike naive LLM-only auto-fixers that push broken syntax or prose into repositories, Sphere AI routes supported findings through a **Deterministic Patcher**, validates every candidate patch through a **6-Stage Patch Verification Engine** and **Ephemeral Sandbox** test runner, and pairs deterministic test evidence with **ML CI Safety Predictions** before opening a Pull Request on a dedicated feature branch.
 
 ---
 
-# Features
+## Key Capabilities
 
--  Secret Detection using Gitleaks
--  Docker Security Analysis
--  GitHub Actions Workflow Analysis
--  Dependency Vulnerability Detection
--  Static Code Security Analysis
--  AI Risk Assessment
--  Repository Health Score
--  AI Generated Secure GitHub Actions YAML
--  AI Generated Code Remediation
--  Interactive AI Security Assistant
--  Repository URL & ZIP Upload Support
--  Complete Scan History
+| Module | What It Does |
+| :--- | :--- |
+| **Repository & ZIP Auditing** | Orchestrates **Semgrep**, **OSV-Scanner**, **Gitleaks**, **Hadolint**, and **Actionlint** via LangGraph. |
+| **Black-Box Web Assessment** | SSRF-safe passive scanner checking **TLS/SSL**, **Security Headers**, **CORS**, **Info Disclosure**, **Sensitive Files**, and **Asset Discovery**. |
+| **Attack Surface Intelligence** | Interactive 3-tier `Target → Asset → Vulnerability` SVG graph with **Reachable Only** noise filtering (`reachability.py`). |
+| **Hybrid Automated Remediation** | Deterministic codemods (`deterministic_patcher.py`), inline **Edit Diff** before PR, and automated CI/CD workflow PRs. |
+| **6-Stage & Ephemeral Sandbox** | Runs `pytest` / `npm test` / `go test` in isolated containers/subprocesses (`ephemeral_sandbox.py`) + ML CI pass prediction. |
+| **Enterprise Governance** | Multi-tenant workspaces, **RBAC** (`Admin`, `Security Lead`, `Developer`), **Immutable Audit Logs**, **Secret/PII Redaction**, and **VPC Runner** (`deploy/`). |
 
 ---
 
-#  System Architecture
+## Architecture
 
 ```mermaid
-flowchart TB
-
-    U([User])
-
-    FE[React Frontend<br/>Dashboard • AI Assistant<br/>Workflow Generator • History]
-
-    API[FastAPI Backend<br/>JWT Authentication<br/>REST APIs]
-
-    RP[Repository Parser Agent<br/>Clone Repository<br/>Extract ZIP<br/>Detect Tech Stack]
-
-    ST[Security Analysis Engine]
-
-    GT[Gitleaks]
-    SG[Semgrep]
-    HD[Hadolint]
-    AL[Actionlint]
-    OSV[Google OSV API]
-
-    AGG[Vulnerability Aggregator]
-
-    ORCH[Lead Orchestrator Agent<br/>LangGraph]
-
-    RA[Risk Assessment Agent]
-
-    WA[Workflow Engineering Agent]
-
-    REM[Remediation Agent]
-
-    GEM[Google Gemini Flash]
-
-    DB[(SQLite Database)]
-
-    OUT[Security Report<br/>Repository Health Score<br/>Secure Workflow<br/>Patched Code<br/>AI Assistant]
-
-    U --> FE
-    FE --> API
-    API --> RP
-    RP --> ST
-
-    ST --> GT
-    ST --> SG
-    ST --> HD
-    ST --> AL
-    ST --> OSV
-
-    GT --> AGG
-    SG --> AGG
-    HD --> AGG
-    AL --> AGG
-    OSV --> AGG
-
-    AGG --> ORCH
-
-    ORCH --> RA
-    ORCH --> WA
-    ORCH --> REM
-
-    RA --> GEM
-    WA --> GEM
-    REM --> GEM
-
-    GEM --> DB
-    DB --> OUT
-    OUT --> FE
+flowchart LR
+    UI["React + Vite Frontend"] -->|HTTPS / JWT| API["FastAPI Backend"]
+    API --> GOV["RBAC & Audit Logs"]
+    API --> WEB["SSRF-Safe Web Scanner"]
+    API --> REPO["LangGraph Orchestrator"]
+    REPO --> SCANNERS["Semgrep · OSV · Gitleaks · Hadolint · Actionlint"]
+    REPO --> PATCH["Deterministic Patcher & Inline Diff"]
+    PATCH --> VERIFY["6-Stage Verifier & Ephemeral Sandbox"]
+    VERIFY -->|Feature Branch| GH["GitHub Pull Request"]
 ```
 
 ---
 
-# Multi-Agent Architecture
+## Product Screenshots
 
+### 1. Workspace Sign-In & Landing
+![Sphere AI Login](docs/screenshots/01-login.png)
 
-Sphere uses a **LangGraph Multi-Agent Architecture** where every AI agent has a dedicated responsibility.
+### 2. Security Overview & Top Findings
+![Sphere AI Overview](docs/screenshots/02-overview.png)
 
-| Agent | Responsibility |
-|---------|---------------|
-| Lead Orchestrator Agent | Coordinates the complete security pipeline |
-| Repository Parser Agent | Detects languages, frameworks and project structure |
-| Risk Assessment Agent | Calculates Repository Health Score and summarizes threats |
-| Workflow Engineering Agent | Generates secure GitHub Actions workflows |
-| Remediation Agent | Produces secure code patches and recommendations |
+### 3. Remediation & Scanner Tool Coverage
+![Sphere AI Remediation](docs/screenshots/03-remediation.png)
 
----
+### 4. Attack Surface Intelligence Graph (with Reachability Filter)
+![Sphere AI Attack Surface](docs/screenshots/04-attack-surface.png)
 
-#  Complete Workflow
+### 5. Black-Box Web Application Assessment & Intelligence Graph
+![Sphere AI Web Scanner](docs/screenshots/05-web-scanner.png)
 
-<p align="center">
-
-```mermaid
-flowchart TD
-
-A[User Inputs<br/>GitHub Repository URL<br/>or ZIP File]
-
-B[FastAPI Backend<br/>Request Validation]
-
-C[Repository Parser Agent<br/>Clone Repository<br/>Extract ZIP<br/>Detect Languages]
-
-D[Concurrent Security Analysis]
-
-E1[Gitleaks]
-E2[Semgrep]
-E3[Hadolint]
-E4[Actionlint]
-E5[Google OSV API]
-
-F[Vulnerability Aggregation<br/>Normalize & Prioritize Findings]
-
-G[Lead Orchestrator Agent]
-
-H1[Risk Assessment Agent]
-
-H2[Workflow Engineering Agent]
-
-H3[Remediation Agent]
-
-I[Google Gemini Flash]
-
-J[(SQLite Database)]
-
-K[React Dashboard]
-
-L[Repository Health Score]
-
-M[Vulnerability Report]
-
-N[AI Threat Summary]
-
-O[Secure GitHub Actions YAML]
-
-P[Patched Code Recommendations]
-
-Q[AI Security Assistant]
-
-A --> B
-B --> C
-C --> D
-
-D --> E1
-D --> E2
-D --> E3
-D --> E4
-D --> E5
-
-E1 --> F
-E2 --> F
-E3 --> F
-E4 --> F
-E5 --> F
-
-F --> G
-
-G --> H1
-G --> H2
-G --> H3
-
-H1 --> I
-H2 --> I
-H3 --> I
-
-I --> J
-
-J --> K
-
-K --> L
-K --> M
-K --> N
-K --> O
-K --> P
-K --> Q
-```
-
-</p>
-
-The complete workflow consists of the following stages:
-
-1. User submits a GitHub Repository URL or uploads a ZIP project.
-2. FastAPI receives and validates the request.
-3. Repository Parser clones/extracts the project.
-4. Five security scanners execute concurrently.
-5. Results are aggregated and normalized.
-6. LangGraph orchestrates AI reasoning.
-7. AI evaluates repository health.
-8. AI generates secure GitHub Actions YAML.
-9. AI generates code remediations.
-10. Reports are stored inside SQLite.
-11. Results are displayed on the React Dashboard.
+### 6. Verified Automated GitHub Pull Requests
+![Sphere AI GitHub PRs](docs/screenshots/06-github-prs.jpg)
 
 ---
 
-#  Project Structure
+## Quickstart (Local Development)
 
-```
-secureflow-ai/
-│
-├── backend/
-│   ├── app/
-│   │   ├── main.py
-│   │   ├── auth.py
-│   │   ├── database.py
-│   │   ├── orchestrator.py
-│   │   └── scanners/
-│   │        ├── aggregator.py
-│   │        ├── gitleaks_wrapper.py
-│   │        ├── hadolint_wrapper.py
-│   │        ├── actionlint_wrapper.py
-│   │        ├── semgrep_wrapper.py
-│   │        └── osv_wrapper.py
-│   ├── Dockerfile
-│   └── requirements.txt
-│
-├── frontend/
-│   ├── src/
-│   │    ├── components/
-│   │    ├── App.jsx
-│   │    └── config.js
-│   └── vercel.json
-│
-└── README.md
-```
-
----
-
-#  Technology Stack
-
-| Category | Technology |
-|------------|------------|
-| Frontend | React.js |
-| Styling | Tailwind CSS |
-| Backend | FastAPI |
-| Programming Language | Python 3 |
-| AI Framework | LangGraph |
-| LLM | Google Gemini Flash |
-| Database | SQLite |
-| Authentication | JWT |
-| Secret Detection | Gitleaks |
-| Static Code Analysis | Semgrep |
-| Docker Security | Hadolint |
-| GitHub Actions Analysis | Actionlint |
-| Dependency Analysis | Google OSV API |
-| Containerization | Docker |
-| Deployment | Render + Vercel |
-| Version Control | Git & GitHub |
-
----
-
-# Security Analysis Pipeline
-
-Sphere performs a complete security audit using five specialized security scanners.
-
-## 1️⃣ Gitleaks
-
-Detects:
-
-- API Keys
-- Passwords
-- Tokens
-- Secrets
-- Private Keys
-
----
-
-## 2️⃣ Semgrep
-
-Performs Static Application Security Testing (SAST) to detect:
-
-- SQL Injection
-- Command Injection
-- XSS
-- Hardcoded Credentials
-- Insecure Coding Patterns
-
----
-
-## 3️⃣ Hadolint
-
-Analyzes Dockerfiles for:
-
-- Root User
-- Latest Image Tags
-- Docker Best Practices
-- Layer Optimization
-
----
-
-## 4️⃣ Actionlint
-
-Audits GitHub Actions workflows for:
-
-- Syntax Errors
-- Workflow Misconfigurations
-- Insecure Permissions
-- CI/CD Best Practices
-
----
-
-## 5️⃣ Google OSV API
-
-Checks dependency manifests including:
-
-- package.json
-- requirements.txt
-- pom.xml
-
-to detect known CVEs.
-
----
-
-# AI Agents
-
-## Lead Orchestrator Agent
-
-- Coordinates every stage of the pipeline
-- Maintains shared LangGraph state
-- Combines outputs from all agents
-
----
-
-## Repository Parser Agent
-
-- Clones repositories
-- Extracts ZIP files
-- Detects project languages
-- Identifies Dockerfiles and GitHub workflows
-
----
-
-## Risk Assessment Agent
-
-- Calculates Repository Health Score
-- Prioritizes vulnerabilities
-- Generates AI Threat Summary
-
----
-
-## Workflow Engineering Agent
-
-Automatically generates:
-
-- Secure GitHub Actions Workflow
-- Least Privilege Permissions
-- Version Pinning
-- Security Best Practices
-
----
-
-## Remediation Agent
-
-Produces:
-
-- AI Code Fixes
-- Secure Code Examples
-- Dependency Upgrade Suggestions
-- YAML Improvements
-
----
-
-# Repository Health Score
-
-The Repository Health Score ranges from **0 to 100**.
-
-Every repository starts with a score of **100**.
-
-Security findings deduct points based on severity.
-
-| Severity | Penalty |
-|-----------|----------|
-| Critical | -25 |
-| High | -15 |
-| Medium | -5 |
-| Low | -1 |
-
-Formula:
-
-```
-Repository Health Score
-
-= max(0,
-
-100 − Σ(Severity Weight × Number of Findings))
-```
-
-This provides developers with a simple numerical representation of the overall security posture of the repository.
-
----
-
-# Backend Architecture
-
-The backend is built using **FastAPI**, **LangGraph**, and **SQLite**.
-
-### Backend Responsibilities
-
-- Repository cloning
-- Concurrent scanner execution
-- AI orchestration
-- Repository scoring
-- Workflow generation
-- Code remediation
-- Authentication
-- Scan history
-
----
-
-# Frontend
-
-Built using React and Tailwind CSS.
-
-Main pages include:
-
-- Dashboard
-- AI Chat
-- GitHub Actions Generator
-- AI Assistant
-
----
-
-# Application Screenshots
-
-## Dashboard
-
-<p align="center">
-<img width="1911" height="857" alt="Dashboard"
-src="https://github.com/user-attachments/assets/5b77ec51-4255-418a-941b-fee8e65bb53b"/>
-</p>
-
----
-
-## Scan Results
-
-<p align="center">
-<img width="1892" height="872"
-src="https://github.com/user-attachments/assets/4c874a70-ef17-4c59-9acb-010517cb64d3"/>
-
-<br><br>
-
-<img width="1885" height="860"
-src="https://github.com/user-attachments/assets/b1f75f74-f608-408f-ae8f-f06b93a98f82"/>
-
-<br><br>
-
-<img width="1882" height="852"
-src="https://github.com/user-attachments/assets/1be18982-fddb-49a3-88bb-f5cb9eac80ec"/>
-</p>
-
----
-
-## AI Assistant
-
-<p align="center">
-<img width="1910" height="871"
-src="https://github.com/user-attachments/assets/93cfaab0-2ec8-462d-8a65-1b94f98d92d9"/>
-</p>
-
----
-
-## GitHub Actions Generator
-
-<p align="center">
-<img width="707" height="838"
-src="https://github.com/user-attachments/assets/90b8c458-085b-418e-825c-042665d9ea65"/>
-</p>
-
----
-
-#  Installation
-
-Clone the repository
-
-```bash
-git clone https://github.com/shrinithisk/Sphere.git
-```
-
-Backend
-
+### 1. Backend (FastAPI)
 ```bash
 cd backend
-
-pip install -r requirements.txt
-
-uvicorn app.main:app --reload
+./venv311/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Frontend
-
+### 2. Frontend (React + Vite)
 ```bash
 cd frontend
-
 npm install
-
-npm run dev
+npm run dev -- --port 5174
 ```
 
----
-
-## Deployment Architecture & Render Ephemeral Storage
-
-Sphere is deployed with a FastAPI backend (Dockerfile on Render) and a React frontend on Vercel:
-
-1. **Host Security (No In-Process Scanned Code Execution)**:
-   - To strictly protect backend server environment variables, Gemini API keys, and JWT credentials, Sphere **never executes scanned repositories' build, test, or install scripts on the server host**.
-   - Server-side verification is static only (`STATIC-VERIFIED (tests not run)`): full-repo rescan with all 5 scanner binaries, safe lockfile reconciliation via `npm --package-lock-only --ignore-scripts`, syntax/compile checks, and Actionlint/Hadolint.
-   - Dynamic build and test execution is delegated entirely to GitHub Actions CI via draft pull requests.
-
-2. **Render Ephemeral Storage & ZIP Retention**:
-   - Render web services run on ephemeral container filesystems. When a new deployment occurs or the service restarts, local disk contents are reset.
-   - Uploaded ZIP archives and persistent patch archives stored in `backend/temp_uploads` have a 24-hour automatic retention policy and a 5-ZIP per-user quota.
-   - **Production Persistent Storage Recommendation**: For persistent retention of uploaded ZIP repositories and patch archives across Render redeploys, mount a **Render Persistent Disk** at `/app/temp_uploads` (or configure S3-compatible object storage).
-   - On backend startup, Sphere automatically runs `cleanup_stale_running_jobs()` to ensure any jobs interrupted by a Render restart are safely marked as `FAILED (interrupted)` rather than orphaned in a `RUNNING` state.
+Open **http://localhost:5174/** in your browser.
 
 ---
-## Author
 
-**Shrinithi**  
-B.Tech Computing and DataScience, Sai University, Chennai  
+## Testing & Verification
 
-[![GitHub](https://img.shields.io/badge/GitHub-shrinithisk-181717?style=flat-square&logo=github)](https://github.com/shrinithisk)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Shrinithi-0A66C2?style=flat-square&logo=linkedin)](https://www.linkedin.com/in/shrinithi-saravanakumar-04112128a/)
-
-
----
-## License
-
-Distributed under the MIT License. See `LICENSE` for more information.
+Run the backend unit, syntax-guard, deterministic-patcher, and ephemeral-sandbox test suites:
+```bash
+cd backend
+./venv311/bin/pytest tests/test_deterministic_and_verifier.py tests/test_patch_syntax_guard.py tests/test_api_security.py
+```
